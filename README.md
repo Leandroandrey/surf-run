@@ -71,3 +71,12 @@ Prévia das cenas em imagem: `node testes/foto.js previas` (mostra formas e core
 - Aberto ao público desde 22/12/2026, só para maiores de 16 anos. Para menores de 16, o Roblox pede: verificação em duas etapas, questionário de classificação, 100 jogadores engajados e taxa reembolsável de 1.000 Robux.
 - No ar: ícone, capa principal, descrição e gênero "Obby e plataforma / Corredor".
 - Falta: capa da noite (`divulgacao/capa-noite.jpg`) e testar no jogo publicado o salvamento, o ranking, os sons e um celular de verdade.
+
+### Classificação de conteúdo (questionário enviado em 22/12/2026)
+
+Resultado: Brasil **Livre**; no Roblox, "Mild" (violência leve repetida).
+Respostas "Sim": desviar de perigos com o avatar (fantástico, infantil, irrealista, visto de longe, sem sangue)
+e chat padrão do Roblox (com bloqueio, denúncia, moderação e limite a amigos). Todo o resto: "Não".
+
+**Refazer o questionário se o jogo ganhar:** compras com Robux, itens aleatórios pagos, sustos, IA ou criação livre.
+Não usar partículas vermelhas na batida: o Roblox conta como sangue.
