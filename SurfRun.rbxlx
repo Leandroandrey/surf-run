@@ -1,0 +1,4535 @@
+<roblox version="4">
+  <Item class="Players" referent="0">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Remotes</string>
+      </Properties>
+      <Item class="RemoteFunction" referent="3">
+        <Properties>
+          <string name="Name">Corrida</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteFunction" referent="4">
+        <Properties>
+          <string name="Name">Loja</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="5">
+        <Properties>
+          <string name="Name">Progresso</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteFunction" referent="6">
+        <Properties>
+          <string name="Name">Ranking</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="7">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--[[
+	Config: todos os números e textos do jogo ficam aqui.
+	Quer deixar mais fácil, mais rápido ou mais barato? Mude só este arquivo.
+]]
+
+local Config = {}
+
+Config.NOME = "Surf Run"
+
+-- 3 studs (medida do Roblox) = 1 metro mostrado na tela
+Config.STUDS_POR_METRO = 3
+
+Config.CORRIDA = {
+	velInicial = 46, -- studs por segundo
+	velMaxima = 108,
+	aceleracao = 0.5, -- quanto a velocidade cresce por segundo
+	larguraFaixa = 7,
+	velTroca = 50, -- rapidez para trocar de pista
+	alturaPulo = 7,
+	tempoPulo = 0.64,
+	alturaMola = 18, -- boia-mola
+	tempoMola = 1.5,
+	tempoDeslizar = 0.62,
+	velImpulso = 190, -- Largada na Onda
+	-- tempo entre obstáculos: começo tranquilo, depois aperta
+	intervaloFacil = 1.2,
+	intervaloDificil = 0.78,
+	distanciaDificil = 9000, -- studs até a dificuldade máxima (3.000 m)
+}
+
+-- Poderes que aparecem no caminho. Duração = base + porNivel * nível da melhoria.
+Config.PODERES = {
+	ima = { nome = "Ímã", icone = "🧲", base = 6, porNivel = 1.5 },
+	bolha = { nome = "Bolha", icone = "🫧", base = 8, porNivel = 2 },
+	dobro = { nome = "Estrelas x2", icone = "✨", base = 7, porNivel = 1.5 },
+}
+Config.ORDEM_PODERES = { "ima", "bolha", "dobro" }
+
+-- Melhorias da loja, compradas com estrelinhas (não custam Robux).
+-- precos[1] é o preço do nível 1, precos[2] o do nível 2...
+Config.MELHORIAS = {
+	{ id = "vida", nome = "Vida extra", icone = "❤️", texto = "Bateu? Levanta e continua! +1 vida por corrida.", precos = { 150, 900, 3000 } },
+	{ id = "impulso", nome = "Largada na Onda", icone = "🌊", texto = "Começa surfando uma onda: +100 m por nível.", precos = { 250, 1000, 3500 } },
+	{ id = "ima", nome = "Ímã mais forte", icone = "🧲", texto = "O ímã puxa estrelas por mais tempo.", precos = { 120, 300, 700, 1500, 3000 } },
+	{ id = "bolha", nome = "Bolha resistente", icone = "🫧", texto = "A bolha protetora dura mais.", precos = { 120, 300, 700, 1500, 3000 } },
+	{ id = "dobro", nome = "Estrelas x2 longas", icone = "✨", texto = "O poder x2 dura mais.", precos = { 150, 400, 900, 1800, 3500 } },
+}
+Config.IMPULSO_METROS = 100
+
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+-- Pranchas: vão nas costas do avatar e viram "skate" na hora de deslizar.
+-- Só mudam o visual: ninguém corre mais por ter comprado uma.
+Config.PRANCHAS = {
+	{ id = "coral", nome = "Coral", texto = "A prancha de todo começo", preco = 0,
+		cor = rgb(255, 104, 92), faixa = rgb(255, 246, 226), ponta = rgb(255, 200, 70), desenho = "lista" },
+	{ id = "lagoa", nome = "Lagoa", texto = "Azul como água rasa", preco = 600,
+		cor = rgb(32, 190, 190), faixa = rgb(255, 246, 226), ponta = rgb(20, 90, 140), desenho = "ondas" },
+	{ id = "abacaxi", nome = "Abacaxi", texto = "Doce e cheia de pintinhas", preco = 1500,
+		cor = rgb(255, 196, 50), faixa = rgb(214, 128, 40), ponta = rgb(70, 180, 90), desenho = "pintas" },
+	{ id = "luar", nome = "Luar", texto = "Brilha na praia à noite", preco = 3000,
+		cor = rgb(44, 48, 110), faixa = rgb(120, 255, 236), ponta = rgb(220, 130, 255), desenho = "lista", brilha = true },
+	{ id = "solnascente", nome = "Sol Nascente", texto = "Dourada, para lendas da praia", preco = 6000,
+		cor = rgb(255, 160, 60), faixa = rgb(255, 238, 150), ponta = rgb(255, 80, 130), desenho = "sol", brilha = true },
+}
+
+Config.RANKING = { loja = "MelhorDistancia_v1", quantos = 50, atualizar = 60 }
+Config.SALVAR = { loja = "Perfis_v1", intervalo = 60 }
+
+-- A praia muda a cada 400 m. chao: "pier" (madeira) ou "areia"
+Config.METROS_POR_ZONA = 400
+Config.ZONAS = {
+	{
+		nome = "Fim de Tarde Dourado", icone = "🌅", chao = "pier", hora = 17.5, brilho = 2.4,
+		ambiente = rgb(178, 140, 140), ar = rgb(255, 190, 140), poente = rgb(255, 116, 100), densidade = 0.27, nevoa = 1.6, tom = rgb(255, 244, 230),
+		cores = {
+			faixa1 = rgb(255, 128, 104), faixa2 = rgb(255, 206, 112), faixa3 = rgb(38, 178, 178), linha = rgb(255, 246, 224),
+			madeira = rgb(146, 88, 70), corda = rgb(255, 232, 190), luz = rgb(240, 140, 60), espuma = rgb(255, 240, 224),
+			areia = rgb(255, 214, 150), areia2 = rgb(240, 180, 120), folha = rgb(52, 160, 110), folha2 = rgb(120, 190, 90),
+			rocha = rgb(140, 92, 100), destaque = rgb(255, 92, 92), mar = rgb(30, 128, 160), sol = rgb(244, 140, 70), nuvem = rgb(255, 206, 180),
+		},
+	},
+	{
+		nome = "Lagoa Turquesa", icone = "🏝️", chao = "areia", hora = 14.5, brilho = 1.7,
+		ambiente = rgb(130, 146, 156), ar = rgb(180, 236, 255), poente = rgb(255, 240, 200), densidade = 0.24, nevoa = 1, tom = rgb(255, 255, 250),
+		cores = {
+			faixa1 = rgb(255, 226, 164), faixa2 = rgb(255, 240, 200), faixa3 = rgb(255, 226, 164), linha = rgb(255, 255, 255),
+			madeira = rgb(176, 120, 80), corda = rgb(255, 250, 235), luz = rgb(240, 160, 70), espuma = rgb(255, 255, 255),
+			areia = rgb(236, 204, 146), areia2 = rgb(222, 182, 120), folha = rgb(40, 190, 110), folha2 = rgb(140, 214, 80),
+			rocha = rgb(130, 140, 150), destaque = rgb(255, 110, 90), mar = rgb(20, 196, 204), sol = rgb(214, 160, 70), nuvem = rgb(255, 255, 255),
+		},
+	},
+	{
+		nome = "Noite dos Lampiões", icone = "🌙", chao = "pier", hora = 22, brilho = 1.9,
+		ambiente = rgb(112, 112, 180), ar = rgb(60, 60, 140), poente = rgb(150, 70, 170), densidade = 0.24, nevoa = 1.1, tom = rgb(234, 234, 255),
+		cores = {
+			faixa1 = rgb(224, 84, 160), faixa2 = rgb(104, 92, 220), faixa3 = rgb(30, 170, 200), linha = rgb(150, 255, 240),
+			madeira = rgb(84, 62, 110), corda = rgb(210, 200, 255), luz = rgb(240, 150, 70), espuma = rgb(110, 255, 236),
+			areia = rgb(150, 140, 200), areia2 = rgb(112, 104, 176), folha = rgb(40, 150, 150), folha2 = rgb(70, 190, 170),
+			rocha = rgb(76, 70, 124), destaque = rgb(255, 110, 190), mar = rgb(24, 44, 120), sol = rgb(120, 125, 185), nuvem = rgb(120, 116, 200),
+		},
+	},
+	{
+		nome = "Amanhecer Rosado", icone = "🌸", chao = "areia", hora = 6.4, brilho = 2.3,
+		ambiente = rgb(180, 150, 178), ar = rgb(255, 200, 224), poente = rgb(255, 150, 180), densidade = 0.26, nevoa = 1.5, tom = rgb(255, 244, 250),
+		cores = {
+			faixa1 = rgb(255, 196, 190), faixa2 = rgb(255, 226, 212), faixa3 = rgb(255, 196, 190), linha = rgb(255, 255, 255),
+			madeira = rgb(160, 104, 110), corda = rgb(255, 240, 240), luz = rgb(235, 130, 90), espuma = rgb(255, 250, 255),
+			areia = rgb(255, 214, 206), areia2 = rgb(244, 184, 186), folha = rgb(70, 176, 150), folha2 = rgb(255, 140, 170),
+			rocha = rgb(150, 110, 146), destaque = rgb(140, 110, 230), mar = rgb(110, 150, 220), sol = rgb(214, 96, 104), nuvem = rgb(255, 220, 232),
+		},
+	},
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">Pista</string>
+          <string name="Source"><![CDATA[--[[
+	Pista: sorteia os pedaços da corrida (obstáculos, estrelas, poderes).
+
+	A mesma "semente" sempre dá a mesma pista. O cliente usa para desenhar e o
+	servidor usa para saber quantas estrelas existiam até onde o jogador chegou.
+
+	Sempre existe um caminho seguro: ele muda no máximo uma pista por fileira e
+	nunca passa por um obstáculo "cheio".
+
+	Tipos de obstáculo:
+	  "baixo" -> pule      "alto" -> deslize      "cheio" -> troque de pista
+]]
+
+local Config = require(script.Parent.Config)
+local Regras = require(script.Parent.Regras)
+local C = Config.CORRIDA
+
+local Pista = {}
+Pista.__index = Pista
+
+Pista.VARIANTES = {
+	baixo = { "castelo", "caranguejo" },
+	alto = { "toldo", "tubarao" },
+	cheio = { "salvaVidas", "barco", "polvo" },
+}
+
+function Pista.nova(semente, inicio, tutorial)
+	local self = setmetatable({}, Pista)
+	self.estado = semente % 2147483646 + 1
+	self.d = inicio
+	self.n = 0
+	self.seguro = 2
+	self.tutorial = tutorial
+	self.respiro = true
+	self.proximoPoder = 7
+	self.proximaMola = 16
+	return self
+end
+
+-- sorteio próprio (0 até 1): dá igual em qualquer aparelho
+function Pista:sorte()
+	self.estado = self.estado * 16807 % 2147483647
+	return self.estado / 2147483647
+end
+
+function Pista:inteiro(a, b)
+	return a + math.floor(self:sorte() * (b - a + 1))
+end
+
+function Pista:proxima()
+	self.n = self.n + 1
+	local dificuldade = math.clamp(self.d / C.distanciaDificil, 0, 1)
+	local vel = Regras.velocidade(self.d)
+	local intervalo = vel * (C.intervaloFacil + (C.intervaloDificil - C.intervaloFacil) * dificuldade)
+	if self.respiro then
+		intervalo = vel * 2.2
+		self.respiro = false
+	end
+	local d = self.d + intervalo
+	local antes = self.seguro
+	self.d = d
+
+	local fileira = { d = d, celulas = { "", "", "" }, variantes = { "", "", "" }, estrelas = {}, poder = nil, mola = nil, dica = nil }
+
+	-- BOIA-MOLA: pulo gigante com um arco de estrelas no céu
+	if self.n >= self.proximaMola then
+		self.proximaMola = self.n + self:inteiro(16, 24)
+		self.respiro = true
+		fileira.mola = antes
+		local g = 8 * C.alturaMola / C.tempoMola ^ 2
+		for k = 1, 9 do
+			local t = C.tempoMola * k / 10
+			local altura = g * C.tempoMola / 2 * t - g * t * t / 2
+			table.insert(fileira.estrelas, { faixa = antes, d = d + vel * t, y = altura + 2 })
+		end
+		return fileira
+	end
+
+	-- caminho seguro: fica ou anda uma pista
+	local seguro = math.clamp(antes + self:inteiro(-1, 1), 1, 3)
+	self.seguro = seguro
+
+	local sorteado = self:sorte()
+	local chanceAcao = 0.4 + 0.3 * dificuldade
+	if sorteado < chanceAcao * 0.55 then
+		fileira.celulas[seguro] = "baixo"
+	elseif sorteado < chanceAcao then
+		fileira.celulas[seguro] = "alto"
+	end
+	local chanceCheio = 0.4 + 0.3 * dificuldade
+	for faixa = 1, 3 do
+		local s = self:sorte()
+		if faixa ~= seguro then
+			if s < chanceCheio then
+				fileira.celulas[faixa] = "cheio"
+			elseif s < chanceCheio + 0.15 then
+				fileira.celulas[faixa] = "baixo"
+			elseif s < chanceCheio + 0.27 then
+				fileira.celulas[faixa] = "alto"
+			end
+		end
+	end
+
+	-- primeiras fileiras para quem está aprendendo
+	if self.tutorial and self.n <= 3 then
+		if self.n == 1 then
+			fileira.celulas = { "baixo", "baixo", "baixo" }
+			fileira.dica = "baixo"
+		elseif self.n == 2 then
+			fileira.celulas = { "alto", "alto", "alto" }
+			fileira.dica = "alto"
+		else
+			fileira.celulas = { "cheio", "cheio", "cheio" }
+			fileira.celulas[seguro] = ""
+			fileira.dica = "cheio"
+		end
+		if self.n < 3 then
+			self.seguro = antes
+			seguro = antes
+		end
+	end
+
+	for faixa = 1, 3 do
+		local opcoes = Pista.VARIANTES[fileira.celulas[faixa]]
+		local s = self:sorte()
+		if opcoes then
+			fileira.variantes[faixa] = opcoes[1 + math.floor(s * #opcoes)]
+		end
+	end
+
+	-- estrelas mostram o caminho seguro (em arco quando é para pular)
+	if self:sorte() < 0.75 then
+		local celula = fileira.celulas[seguro]
+		local g = 8 * C.alturaPulo / C.tempoPulo ^ 2
+		for k = -2, 2 do
+			local t = k * 0.09
+			local y = 2.2
+			if celula == "baixo" then
+				y = C.alturaPulo - g * t * t / 2 + 1.5
+			elseif celula == "alto" then
+				y = 1.3
+			end
+			table.insert(fileira.estrelas, { faixa = seguro, d = d + vel * t, y = y })
+		end
+	end
+
+	if self.n >= self.proximoPoder then
+		self.proximoPoder = self.n + self:inteiro(10, 16)
+		local tipo = Config.ORDEM_PODERES[self:inteiro(1, #Config.ORDEM_PODERES)]
+		fileira.poder = { tipo = tipo, faixa = antes, d = d - intervalo * 0.55, y = 3 }
+	end
+	return fileira
+end
+
+return Pista
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Regras</string>
+          <string name="Source"><![CDATA[--[[
+	Regras: contas usadas pelo CLIENTE (para correr) e pelo SERVIDOR (para conferir).
+	A velocidade depende só da distância, então o servidor sabe até onde
+	dá para chegar em um certo tempo.
+]]
+
+local Config = require(script.Parent.Config)
+local C = Config.CORRIDA
+
+local Regras = {}
+
+-- velocidade (studs/s) quando já se correu d studs
+function Regras.velocidade(d)
+	return math.min(C.velMaxima, math.sqrt(C.velInicial ^ 2 + 2 * C.aceleracao * math.max(d, 0)))
+end
+
+-- a maior distância possível (studs) em t segundos
+function Regras.distanciaEm(t)
+	t = math.max(t, 0)
+	local ate = (C.velMaxima - C.velInicial) / C.aceleracao
+	if t <= ate then
+		return C.velInicial * t + C.aceleracao * t * t / 2
+	end
+	return C.velInicial * ate + C.aceleracao * ate * ate / 2 + C.velMaxima * (t - ate)
+end
+
+-- o contrário: em quanto tempo se chega à distância d
+function Regras.tempoPara(d)
+	local ate = (C.velMaxima - C.velInicial) / C.aceleracao
+	local dAte = Regras.distanciaEm(ate)
+	if d <= dAte then
+		return (math.sqrt(C.velInicial ^ 2 + 2 * C.aceleracao * math.max(d, 0)) - C.velInicial) / C.aceleracao
+	end
+	return ate + (d - dAte) / C.velMaxima
+end
+
+function Regras.metros(studs)
+	return math.floor(studs / Config.STUDS_POR_METRO)
+end
+
+function Regras.melhoria(id)
+	for _, m in ipairs(Config.MELHORIAS) do
+		if m.id == id then
+			return m
+		end
+	end
+	return nil
+end
+
+function Regras.prancha(id)
+	for _, p in ipairs(Config.PRANCHAS) do
+		if p.id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+function Regras.duracao(poder, nivel)
+	local p = Config.PODERES[poder]
+	return p.base + p.porNivel * nivel
+end
+
+-- 12345 -> "12.345"
+function Regras.numero(n)
+	local texto = tostring(math.floor(n))
+	local saida = ""
+	while #texto > 3 do
+		saida = "." .. string.sub(texto, -3) .. saida
+		texto = string.sub(texto, 1, -4)
+	end
+	return texto .. saida
+end
+
+return Regras
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Tela</string>
+          <string name="Source"><![CDATA[--[[
+	Tela: faz a interface caber em qualquer aparelho (celular deitado, em pé, tablet e PC).
+	  Tela.observar(fn)               -> chama fn(tamanho) agora e quando a tela mudar
+	  Tela.caber(gui, larg, alt, max) -> encolhe o item para caber em larg x alt
+	  Tela.escalar(gui)               -> encolhe um item do placar em telas pequenas
+]]
+
+local GuiService = game:GetService("GuiService")
+
+local Tela = {}
+local ouvintes = {}
+
+function Tela.tamanho()
+	local camera = workspace.CurrentCamera
+	local vista = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local cima, baixo = GuiService:GetGuiInset()
+	return Vector2.new(math.max(vista.X, 200), math.max(vista.Y - cima.Y - baixo.Y, 150))
+end
+
+function Tela.emPe()
+	local t = Tela.tamanho()
+	return t.Y > t.X
+end
+
+function Tela.observar(fn)
+	table.insert(ouvintes, fn)
+	fn(Tela.tamanho())
+end
+
+local function avisar()
+	for _, fn in ipairs(ouvintes) do
+		fn(Tela.tamanho())
+	end
+end
+
+local conexao = nil
+local function ligar()
+	if conexao then
+		conexao:Disconnect()
+		conexao = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		conexao = camera:GetPropertyChangedSignal("ViewportSize"):Connect(avisar)
+		avisar()
+	end
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(ligar)
+ligar()
+
+function Tela.caber(gui, largura, altura, maximo)
+	local escala = Instance.new("UIScale")
+	escala.Parent = gui
+	Tela.observar(function(t)
+		escala.Scale = math.clamp(math.min((t.X - 16) / largura, (t.Y - 12) / altura), 0.3, maximo or 1)
+	end)
+	return escala
+end
+
+function Tela.escalar(gui)
+	local escala = Instance.new("UIScale")
+	escala.Parent = gui
+	Tela.observar(function(t)
+		escala.Scale = math.clamp(math.min(t.X, t.Y) / 650, 0.6, 1)
+	end)
+	return escala
+end
+
+return Tela
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="12">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="13">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Avatares</string>
+          <string name="Source"><![CDATA[--[[
+	Avatares: monta uma cópia do avatar de cada jogador (corpo, roupa e acessórios).
+	A cópia fica em ReplicatedStorage/Avatares/<UserId>; o aparelho do jogador usa ela na corrida.
+	Sempre em R15 (o corpo com joelhos e cotovelos), para as animações funcionarem.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Avatares = {}
+
+local pasta = Instance.new("Folder")
+pasta.Name = "Avatares"
+pasta.Parent = ReplicatedStorage
+
+local R15 = Enum.HumanoidRigType.R15
+
+local function montar(descricao)
+	local ok, modelo = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(descricao, R15)
+	end)
+	if not ok then
+		-- nome antigo da mesma função
+		ok, modelo = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(descricao, R15)
+		end)
+	end
+	if ok then
+		return modelo
+	end
+	warn("[Avatares] Não montei o avatar:", modelo)
+	return nil
+end
+
+function Avatares.entrar(player)
+	local modelo = nil
+	for tentativa = 1, 2 do
+		local ok, descricao = pcall(function()
+			-- UserId negativo = jogador de teste do Studio
+			return Players:GetHumanoidDescriptionFromUserId(math.max(player.UserId, 1))
+		end)
+		if ok and descricao then
+			modelo = montar(descricao)
+		end
+		if modelo or player.Parent == nil then
+			break
+		end
+		task.wait(tentativa)
+	end
+	if not modelo then
+		modelo = montar(Instance.new("HumanoidDescription"))
+	end
+	if not modelo or player.Parent == nil then
+		return -- o aparelho usa um boneco simples
+	end
+	for _, item in ipairs(modelo:GetDescendants()) do
+		if item:IsA("LuaSourceContainer") then
+			item:Destroy()
+		end
+	end
+	modelo.Name = tostring(player.UserId)
+	-- o aparelho espera chegar tudo antes de usar
+	modelo:SetAttribute("Pecas", #modelo:GetDescendants())
+	modelo.Parent = pasta
+end
+
+function Avatares.sair(player)
+	local modelo = pasta:FindFirstChild(tostring(player.UserId))
+	if modelo then
+		modelo:Destroy()
+	end
+end
+
+return Avatares
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">Corridas</string>
+          <string name="Source"><![CDATA[--[[
+	Corridas: o SERVIDOR confere cada corrida.
+
+	O movimento acontece no aparelho do jogador (para ficar liso), mas aqui a gente confere:
+	  - DISTÂNCIA: não pode passar do que dá para correr no tempo que se passou;
+	  - ESTRELAS: não pode passar das que existiam na pista (mesma semente, mesma pista).
+	Corrida impossível não vale nada: nem estrelinhas, nem recorde.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Regras = require(ReplicatedStorage.Shared.Regras)
+local Pista = require(ReplicatedStorage.Shared.Pista)
+local Perfil = require(script.Parent.Perfil)
+local Ranking = require(script.Parent.Ranking)
+
+local Corridas = {}
+
+local FOLGA_TEMPO = 2 -- segundos de tolerância (internet lenta)
+local FOLGA_PISTA = 60 -- studs: o ímã puxa estrelas um pouco à frente
+
+local ativas = {} -- [player] = corrida
+local sorteio = Random.new()
+local contador = 0
+
+local function numeroBom(n)
+	return typeof(n) == "number" and n == n and n >= 0 and n < 1e9
+end
+
+-- Quantas estrelas dava para pegar até a distância (com x2 depois do primeiro poder x2)
+local function maximoEstrelas(corrida, dist)
+	local ate = dist + FOLGA_PISTA
+	while corrida.gerador.d < ate + 400 do
+		local fileira = corrida.gerador:proxima()
+		if fileira.poder and fileira.poder.tipo == "dobro" and not corrida.dobroEm then
+			corrida.dobroEm = fileira.poder.d
+		end
+		for _, estrela in ipairs(fileira.estrelas) do
+			table.insert(corrida.fila, estrela.d)
+		end
+	end
+	local resto = {}
+	for _, d in ipairs(corrida.fila) do
+		if d <= ate then
+			corrida.maximo += if corrida.dobroEm and d + FOLGA_PISTA >= corrida.dobroEm then 2 else 1
+		else
+			table.insert(resto, d)
+		end
+	end
+	corrida.fila = resto
+	return corrida.maximo
+end
+
+local function conferir(corrida, dist, estrelas)
+	if not numeroBom(dist) or not numeroBom(estrelas) then
+		return false
+	end
+	local tempo = os.clock() - corrida.inicio + FOLGA_TEMPO
+	local limite = Regras.distanciaEm(tempo + corrida.adianto) * 1.03
+	if dist > limite or dist < corrida.dist or estrelas < corrida.estrelas then
+		return false
+	end
+	return estrelas <= maximoEstrelas(corrida, dist)
+end
+
+-- Entrega o prêmio. Não pode ter espera aqui dentro (evita prêmio em dobro).
+local function pagar(player, corrida)
+	local dados = Perfil.dados(player)
+	if ativas[player] == corrida then
+		ativas[player] = nil
+	end
+	if not dados or corrida.paga then
+		return { valida = false, metros = 0, premio = 0, novoRecorde = false }
+	end
+	corrida.paga = true
+	local metros = Regras.metros(corrida.dist)
+	local premio = math.floor(corrida.estrelas)
+	local novoRecorde = metros > dados.recorde
+	dados.estrelas = math.min(dados.estrelas + premio, 1e9)
+	dados.corridas += 1
+	if novoRecorde then
+		dados.recorde = metros
+		Ranking.recorde(player, metros)
+	end
+	return { valida = true, metros = metros, premio = premio, novoRecorde = novoRecorde }
+end
+
+function Corridas.comecar(player)
+	local dados = Perfil.esperar(player, 15)
+	if not dados then
+		return nil
+	end
+	-- recomeçou sem terminar: vale o que já tinha sido conferido
+	if ativas[player] then
+		pagar(player, ativas[player])
+	end
+	contador += 1
+	local semente = sorteio:NextInteger(1, 2000000000)
+	local impulso = dados.melhorias.impulso * Config.IMPULSO_METROS * Config.STUDS_POR_METRO
+	local tutorial = dados.recorde < 150
+	ativas[player] = {
+		id = contador,
+		inicio = os.clock(),
+		adianto = Regras.tempoPara(impulso),
+		gerador = Pista.nova(semente, impulso, tutorial),
+		fila = {},
+		maximo = 0,
+		dobroEm = nil,
+		dist = 0,
+		estrelas = 0,
+		paga = false,
+	}
+	return {
+		id = contador,
+		semente = semente,
+		impulso = impulso,
+		tutorial = tutorial,
+		vidas = dados.melhorias.vida,
+		perfil = Perfil.resumo(player),
+	}
+end
+
+-- De tempos em tempos o aparelho conta onde está. Se o jogador sair, vale até aqui.
+function Corridas.progresso(player, id, dist, estrelas)
+	local corrida = ativas[player]
+	if corrida and corrida.id == id and conferir(corrida, dist, estrelas) then
+		corrida.dist = dist
+		corrida.estrelas = estrelas
+	end
+end
+
+function Corridas.terminar(player, id, dist, estrelas)
+	local corrida = ativas[player]
+	if not corrida or corrida.id ~= id then
+		return nil
+	end
+	local resultado
+	if conferir(corrida, dist, estrelas) then
+		corrida.dist = dist
+		corrida.estrelas = estrelas
+		resultado = pagar(player, corrida)
+	else
+		ativas[player] = nil
+		warn("[Corridas] Corrida recusada de " .. player.Name)
+		resultado = { valida = false, metros = 0, premio = 0, novoRecorde = false }
+	end
+	resultado.perfil = Perfil.resumo(player)
+	return resultado
+end
+
+function Corridas.sair(player)
+	if ativas[player] then
+		pagar(player, ativas[player])
+	end
+end
+
+return Corridas
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="16">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[-- Main: liga tudo no servidor. A pista é desenhada no aparelho de cada jogador.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Perfil = require(script.Parent.Perfil)
+local Ranking = require(script.Parent.Ranking)
+local Corridas = require(script.Parent.Corridas)
+local Avatares = require(script.Parent.Avatares)
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+-- O avatar não nasce do jeito normal: o módulo Avatares manda uma cópia dele para a corrida
+Players.CharacterAutoLoads = false
+
+-- a corrida é no mar: tira o chão que vem no modelo Baseplate
+for _, nome in ipairs({ "Baseplate", "SpawnLocation" }) do
+	local item = workspace:FindFirstChild(nome)
+	if item then
+		item:Destroy()
+	end
+end
+
+remotes.Corrida.OnServerInvoke = function(player, acao, id, dist, estrelas)
+	if acao == "comecar" then
+		return Corridas.comecar(player)
+	elseif acao == "terminar" then
+		return Corridas.terminar(player, id, dist, estrelas)
+	end
+	return nil
+end
+
+remotes.Progresso.OnServerEvent:Connect(Corridas.progresso)
+
+remotes.Loja.OnServerInvoke = function(player, tipo, id)
+	local ok, mensagem = Perfil.comprar(player, tipo, id)
+	return { ok = ok, mensagem = mensagem, perfil = Perfil.resumo(player) }
+end
+
+remotes.Ranking.OnServerInvoke = function()
+	return Ranking.lista()
+end
+
+local function entrou(player)
+	if player.Character then
+		player.Character:Destroy()
+	end
+	task.spawn(Avatares.entrar, player)
+	Perfil.entrar(player)
+end
+
+Players.PlayerAdded:Connect(entrou)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(entrou, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	Avatares.sair(player)
+	Corridas.sair(player)
+	Perfil.sair(player)
+end)
+
+-- Servidor fechando: salva todo mundo antes
+game:BindToClose(function()
+	local faltam = 1
+	task.spawn(function()
+		Ranking.gravar()
+		faltam -= 1
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		faltam += 1
+		task.spawn(function()
+			Corridas.sair(player)
+			Perfil.sair(player)
+			faltam -= 1
+		end)
+	end
+	local limite = os.clock() + 25
+	while faltam > 0 and os.clock() < limite do
+		task.wait(0.1)
+	end
+	Ranking.gravar()
+end)
+
+Perfil.iniciar()
+Ranking.iniciar()
+print("[Surf Run] Servidor pronto!")
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">Perfil</string>
+          <string name="Source"><![CDATA[--[[
+	Perfil: guarda o progresso de cada jogador (estrelinhas, melhorias, recorde).
+
+	Cuidados:
+	  - se não deu para LER o salvamento, a gente não grava nada por cima dele;
+	  - uma "trava" impede que dois servidores gravem o mesmo jogador ao mesmo tempo;
+	  - no Studio usa um salvamento separado do jogo de verdade.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Regras = require(ReplicatedStorage.Shared.Regras)
+
+local Perfil = {}
+
+local TRAVA_VELHA = 180 -- segundos: depois disso o outro servidor deve ter caído
+local SERVIDOR = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
+
+local sessoes = {} -- [player] = { dados, pronto, salva, sujo, salvando }
+
+local loja = nil
+do
+	local ok, erro = pcall(function()
+		loja = DataStoreService:GetDataStore(Config.SALVAR.loja .. (if RunService:IsStudio() then "_studio" else ""))
+	end)
+	if not ok then
+		warn("[Perfil] Sem DataStore (jogo ainda não publicado?). O progresso NÃO será salvo:", erro)
+	end
+end
+
+local function numero(valor, padrao, minimo, maximo)
+	if typeof(valor) ~= "number" or valor ~= valor then
+		return padrao
+	end
+	return math.clamp(math.floor(valor), minimo, maximo)
+end
+
+-- Completa e conserta dados antigos ou estranhos
+local function arrumar(bruto)
+	bruto = if typeof(bruto) == "table" then bruto else {}
+	local dados = {
+		estrelas = numero(bruto.estrelas, 0, 0, 1e9),
+		recorde = numero(bruto.recorde, 0, 0, 1e8),
+		corridas = numero(bruto.corridas, 0, 0, 1e9),
+		melhorias = {},
+		pranchas = {},
+		prancha = Config.PRANCHAS[1].id,
+	}
+	local m = if typeof(bruto.melhorias) == "table" then bruto.melhorias else {}
+	for _, item in ipairs(Config.MELHORIAS) do
+		dados.melhorias[item.id] = numero(m[item.id], 0, 0, #item.precos)
+	end
+	local p = if typeof(bruto.pranchas) == "table" then bruto.pranchas else {}
+	for _, item in ipairs(Config.PRANCHAS) do
+		dados.pranchas[item.id] = item.preco == 0 or p[item.id] == true
+	end
+	if typeof(bruto.prancha) == "string" and dados.pranchas[bruto.prancha] then
+		dados.prancha = bruto.prancha
+	end
+	return dados
+end
+
+local function chave(player)
+	return "u_" .. player.UserId
+end
+
+local function carregar(player)
+	local bruto = nil
+	local leu = false
+	for tentativa = 1, 5 do
+		local ocupado = false
+		local ok, erro = pcall(function()
+			loja:UpdateAsync(chave(player), function(antigo)
+				ocupado = false
+				antigo = if typeof(antigo) == "table" then antigo else {}
+				local trava = antigo.trava
+				local ocupada = typeof(trava) == "table" and trava.servidor ~= SERVIDOR and os.time() - (trava.hora or 0) < TRAVA_VELHA
+				-- na última tentativa assume o jogador (o outro servidor já teve ~10 s para soltar)
+				if ocupada and tentativa < 5 then
+					ocupado = true
+					return nil -- não grava nada
+				end
+				antigo.trava = { servidor = SERVIDOR, hora = os.time() }
+				bruto = antigo
+				return antigo
+			end)
+		end)
+		if ok and not ocupado then
+			leu = true
+			break
+		end
+		if not ok then
+			warn("[Perfil] Erro ao carregar " .. player.Name .. ":", erro)
+		end
+		if player.Parent == nil then
+			break
+		end
+		task.wait(1 + tentativa * 0.5)
+	end
+	return leu, bruto
+end
+
+-- soltar = true quando o jogador está saindo (libera a trava)
+function Perfil.salvar(player, soltar)
+	local sessao = sessoes[player]
+	if not sessao or not sessao.pronto or not sessao.salva or not loja then
+		return
+	end
+	while sessao.salvando do
+		task.wait(0.1)
+	end
+	sessao.salvando = true
+	for tentativa = 1, 3 do
+		local perdeu = false
+		local ok, erro = pcall(function()
+			loja:UpdateAsync(chave(player), function(antigo)
+				perdeu = false
+				local trava = if typeof(antigo) == "table" then antigo.trava else nil
+				if typeof(trava) == "table" and trava.servidor ~= SERVIDOR then
+					perdeu = true
+					return nil -- outro servidor já assumiu este jogador
+				end
+				local novo = table.clone(sessao.dados)
+				novo.trava = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
+				return novo
+			end)
+		end)
+		if perdeu then
+			sessao.salva = false
+			warn("[Perfil] " .. player.Name .. " está em outro servidor; parei de salvar aqui.")
+			break
+		end
+		if ok then
+			break
+		end
+		warn("[Perfil] Erro ao salvar " .. player.Name .. ":", erro)
+		task.wait(tentativa)
+	end
+	sessao.salvando = false
+end
+
+function Perfil.entrar(player)
+	if sessoes[player] then
+		return
+	end
+	local sessao = { dados = arrumar(nil), pronto = false, salva = false, salvando = false }
+	sessoes[player] = sessao
+	-- UserId negativo = jogador de teste do Studio
+	if loja and player.UserId > 0 then
+		local leu, bruto = carregar(player)
+		if leu then
+			sessao.dados = arrumar(bruto)
+			sessao.salva = true
+		end
+	end
+	sessao.pronto = true
+	-- saiu enquanto carregava: solta a trava
+	if player.Parent == nil then
+		Perfil.salvar(player, true)
+		sessoes[player] = nil
+	end
+end
+
+function Perfil.sair(player)
+	local sessao = sessoes[player]
+	if not sessao or not sessao.pronto then
+		return -- Perfil.entrar termina a limpeza
+	end
+	Perfil.salvar(player, true)
+	sessoes[player] = nil
+end
+
+-- Os dados do jogador, ou nil se ainda não carregou
+function Perfil.dados(player)
+	local sessao = sessoes[player]
+	return if sessao and sessao.pronto then sessao.dados else nil
+end
+
+function Perfil.esperar(player, segundos)
+	local limite = os.clock() + segundos
+	while os.clock() < limite and player.Parent do
+		local dados = Perfil.dados(player)
+		if dados then
+			return dados
+		end
+		task.wait(0.1)
+	end
+	return Perfil.dados(player)
+end
+
+-- Cópia segura para mandar para a tela do jogador
+function Perfil.resumo(player)
+	local sessao = sessoes[player]
+	if not sessao then
+		return nil
+	end
+	local copia = table.clone(sessao.dados)
+	copia.salva = sessao.salva
+	return copia
+end
+
+-- Compra com estrelinhas. O preço vem sempre do servidor.
+function Perfil.comprar(player, tipo, id)
+	local dados = Perfil.dados(player)
+	if not dados or typeof(id) ~= "string" then
+		return false, "Seu progresso ainda está carregando."
+	end
+	if tipo == "melhoria" then
+		local item = Regras.melhoria(id)
+		if not item then
+			return false, "Item não encontrado."
+		end
+		local nivel = dados.melhorias[id]
+		local preco = item.precos[nivel + 1]
+		if not preco then
+			return false, "Já está no máximo!"
+		end
+		if dados.estrelas < preco then
+			return false, "Faltam " .. Regras.numero(preco - dados.estrelas) .. " estrelinhas."
+		end
+		dados.estrelas -= preco
+		dados.melhorias[id] = nivel + 1
+		return true, item.nome .. " nível " .. (nivel + 1) .. "!"
+	elseif tipo == "prancha" then
+		local item = Regras.prancha(id)
+		if not item then
+			return false, "Prancha não encontrada."
+		end
+		if not dados.pranchas[id] then
+			if dados.estrelas < item.preco then
+				return false, "Faltam " .. Regras.numero(item.preco - dados.estrelas) .. " estrelinhas."
+			end
+			dados.estrelas -= item.preco
+			dados.pranchas[id] = true
+		end
+		dados.prancha = id
+		return true, item.nome .. ": prancha pronta!"
+	end
+	return false, "Compra inválida."
+end
+
+function Perfil.iniciar()
+	task.spawn(function()
+		while true do
+			task.wait(Config.SALVAR.intervalo)
+			for _, player in ipairs(Players:GetPlayers()) do
+				task.spawn(Perfil.salvar, player, false)
+				task.wait(0.2)
+			end
+		end
+	end)
+end
+
+return Perfil
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">Ranking</string>
+          <string name="Source"><![CDATA[--[[
+	Ranking: as melhores distâncias do jogo TODO (de todos os servidores).
+	OrderedDataStore é uma lista que o Roblox já guarda em ordem.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Perfil = require(script.Parent.Perfil)
+
+local Ranking = {}
+
+local loja = nil
+do
+	local ok, erro = pcall(function()
+		loja = DataStoreService:GetOrderedDataStore(Config.RANKING.loja .. (if RunService:IsStudio() then "_studio" else ""))
+	end)
+	if not ok then
+		warn("[Ranking] Sem ranking mundial (jogo ainda não publicado?):", erro)
+	end
+end
+
+local topo = {} -- { {userId, nome, metros} }
+local nomes = {}
+local pendentes = {} -- [userId] = metros esperando para gravar
+
+local function nomeDe(userId)
+	if nomes[userId] then
+		return nomes[userId]
+	end
+	local ok, nome = pcall(function()
+		return Players:GetNameFromUserIdAsync(userId)
+	end)
+	if ok and typeof(nome) == "string" then
+		nomes[userId] = nome
+		return nome
+	end
+	return "Corredor " .. userId
+end
+
+function Ranking.recorde(player, metros)
+	if player.UserId > 0 then
+		pendentes[player.UserId] = math.max(pendentes[player.UserId] or 0, metros)
+	end
+end
+
+function Ranking.gravar()
+	if not loja then
+		return
+	end
+	local lista = pendentes
+	pendentes = {}
+	for userId, metros in pairs(lista) do
+		local ok, erro = pcall(function()
+			loja:UpdateAsync(tostring(userId), function(antigo)
+				if typeof(antigo) == "number" and antigo >= metros then
+					return nil
+				end
+				return metros
+			end)
+		end)
+		if not ok then
+			warn("[Ranking] Erro ao gravar, tento de novo depois:", erro)
+			pendentes[userId] = math.max(pendentes[userId] or 0, metros)
+		end
+	end
+end
+
+local function ler()
+	if not loja then
+		return
+	end
+	local ok, erro = pcall(function()
+		local pagina = loja:GetSortedAsync(false, Config.RANKING.quantos):GetCurrentPage()
+		local novo = {}
+		for _, item in ipairs(pagina) do
+			local userId = tonumber(item.key)
+			if userId then
+				table.insert(novo, { userId = userId, nome = nomeDe(userId), metros = item.value })
+			end
+		end
+		topo = novo
+	end)
+	if not ok then
+		warn("[Ranking] Erro ao ler:", erro)
+	end
+end
+
+-- Lista mundial misturada com quem está aqui agora (recorde novo aparece na hora)
+function Ranking.lista()
+	local porId = {}
+	for _, item in ipairs(topo) do
+		porId[item.userId] = { userId = item.userId, nome = item.nome, metros = item.metros }
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local dados = Perfil.dados(player)
+		if dados and dados.recorde > 0 then
+			local item = porId[player.UserId]
+			if not item or dados.recorde > item.metros then
+				porId[player.UserId] = { userId = player.UserId, nome = player.Name, metros = dados.recorde }
+			end
+		end
+	end
+	local lista = {}
+	for _, item in pairs(porId) do
+		table.insert(lista, item)
+	end
+	table.sort(lista, function(a, b)
+		if a.metros ~= b.metros then
+			return a.metros > b.metros
+		end
+		return a.userId < b.userId
+	end)
+	while #lista > Config.RANKING.quantos do
+		table.remove(lista)
+	end
+	return lista
+end
+
+function Ranking.iniciar()
+	task.spawn(function()
+		while true do
+			Ranking.gravar()
+			ler()
+			task.wait(Config.RANKING.atualizar)
+		end
+	end)
+end
+
+return Ranking
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="19">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="20">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="21">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="ModuleScript" referent="22">
+          <Properties>
+            <string name="Name">Controles</string>
+            <string name="Source"><![CDATA[--[[
+	Controles: teclado (setas ou WASD), controle de videogame e dedo na tela.
+	No celular o movimento vale assim que o dedo desliza, sem esperar soltar.
+	Ações: "esquerda", "direita", "pular", "deslizar", "confirmar"
+]]
+
+local ContextActionService = game:GetService("ContextActionService")
+local UserInputService = game:GetService("UserInputService")
+
+local Controles = {}
+
+local K = Enum.KeyCode
+local TECLAS = {
+	[K.Left] = "esquerda", [K.A] = "esquerda", [K.DPadLeft] = "esquerda",
+	[K.Right] = "direita", [K.D] = "direita", [K.DPadRight] = "direita",
+	[K.Up] = "pular", [K.W] = "pular", [K.DPadUp] = "pular", [K.Space] = "pular", [K.ButtonA] = "pular",
+	[K.Down] = "deslizar", [K.S] = "deslizar", [K.DPadDown] = "deslizar", [K.ButtonB] = "deslizar",
+	[K.Return] = "confirmar",
+}
+
+-- fn(acao) devolve true se usou a tecla
+function Controles.iniciar(fn)
+	local teclas = {}
+	for tecla in pairs(TECLAS) do
+		table.insert(teclas, tecla)
+	end
+	-- com prioridade alta e sem atrapalhar quem está digitando no chat
+	ContextActionService:BindActionAtPriority("CorridaTeclas", function(_, estado, objeto)
+		if estado ~= Enum.UserInputState.Begin then
+			return Enum.ContextActionResult.Pass
+		end
+		local usou = fn(TECLAS[objeto.KeyCode])
+		return if usou then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
+	end, false, 3000, table.unpack(teclas))
+
+	local toques = {} -- [toque] = onde começou
+	local function mexeu(objeto)
+		local inicio = toques[objeto]
+		if not inicio then
+			return
+		end
+		local dif = Vector2.new(objeto.Position.X, objeto.Position.Y) - inicio
+		local minimo = 26
+		if dif.Magnitude < minimo then
+			return
+		end
+		if math.abs(dif.X) > math.abs(dif.Y) then
+			fn(if dif.X > 0 then "direita" else "esquerda")
+		else
+			fn(if dif.Y > 0 then "deslizar" else "pular")
+		end
+		-- um gesto por deslizada: precisa levantar o dedo para o próximo
+		toques[objeto] = nil
+	end
+	UserInputService.InputBegan:Connect(function(objeto, noBotao)
+		if objeto.UserInputType == Enum.UserInputType.Touch and not noBotao then
+			toques[objeto] = Vector2.new(objeto.Position.X, objeto.Position.Y)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(objeto)
+		if objeto.UserInputType == Enum.UserInputType.Touch then
+			mexeu(objeto)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(objeto)
+		toques[objeto] = nil
+	end)
+end
+
+return Controles
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="23">
+          <Properties>
+            <string name="Name">Corredor</string>
+            <string name="Source"><![CDATA[--[[
+	Corredor: o avatar do próprio jogador, com a prancha dele.
+
+	As animações são feitas aqui, girando as juntas do corpo (ombro, joelho...) a cada quadro.
+	Assim funcionam em qualquer avatar R15, com qualquer roupa.
+	Enquanto o avatar não chega do servidor, aparece um boneco simples.
+]]
+
+local Modelos = require(script.Parent.Modelos)
+local peca = Modelos.peca
+
+local V = Vector3.new
+local CF = CFrame.new
+local ANG = CFrame.Angles
+local PI = math.pi
+
+local ALTURA_MAXIMA = 5.6 -- avatares muito altos encolhem para caber embaixo dos toldos
+
+local TAMANHO_PRANCHA = 0.68 -- pequena para não esconder o avatar
+
+local Corredor = {}
+Corredor.__index = Corredor
+
+------------------------------------------------------------------ boneco simples
+
+local function bonecoSimples()
+	local m = Instance.new("Model")
+	m.Name = "Boneco"
+	local pele, blusa, calca = Color3.fromRGB(255, 205, 160), Color3.fromRGB(28, 186, 186), Color3.fromRGB(255, 98, 88)
+	local partes = {}
+	local function parte(nome, tamanho, cor)
+		local p = Instance.new("Part")
+		p.Name = nome
+		p.Size = tamanho
+		p.Color = cor
+		p.Material = Enum.Material.SmoothPlastic
+		p.Parent = m
+		partes[nome] = p
+	end
+	local function junta(nome, de, para, c0, c1)
+		local j = Instance.new("Motor6D")
+		j.Name = nome
+		j.Part0 = partes[de]
+		j.Part1 = partes[para]
+		j.C0 = c0
+		j.C1 = c1
+		j.Parent = partes[para]
+	end
+	parte("HumanoidRootPart", V(2, 2, 1), pele)
+	partes.HumanoidRootPart.Transparency = 1
+	parte("LowerTorso", V(1.9, 0.5, 1), calca)
+	parte("UpperTorso", V(2, 1.6, 1), blusa)
+	parte("Head", V(1.2, 1.2, 1.2), pele)
+	junta("Root", "HumanoidRootPart", "LowerTorso", CF(0, -0.8, 0), CF())
+	junta("Waist", "LowerTorso", "UpperTorso", CF(0, 0.2, 0), CF(0, -0.8, 0))
+	junta("Neck", "UpperTorso", "Head", CF(0, 0.8, 0), CF(0, -0.6, 0))
+	for nome, x in pairs({ Left = -1, Right = 1 }) do
+		parte(nome .. "UpperArm", V(0.9, 1.1, 0.9), blusa)
+		parte(nome .. "LowerArm", V(0.85, 1.1, 0.85), pele)
+		parte(nome .. "UpperLeg", V(0.95, 1.2, 0.95), calca)
+		parte(nome .. "LowerLeg", V(0.9, 1.2, 0.9), pele)
+		junta(nome .. "Shoulder", "UpperTorso", nome .. "UpperArm", CF(x * 1.45, 0.6, 0), CF(0, 0.4, 0))
+		junta(nome .. "Elbow", nome .. "UpperArm", nome .. "LowerArm", CF(0, -0.5, 0), CF(0, 0.45, 0))
+		junta(nome .. "Hip", "LowerTorso", nome .. "UpperLeg", CF(x * 0.5, -0.2, 0), CF(0, 0.5, 0))
+		junta(nome .. "Knee", nome .. "UpperLeg", nome .. "LowerLeg", CF(0, -0.55, 0), CF(0, 0.5, 0))
+	end
+	return m, 2
+end
+
+------------------------------------------------------------------ montar
+
+function Corredor.novo(pai)
+	local self = setmetatable({}, Corredor)
+	self.pai = pai
+	self.bolha = peca(pai, "bola", V(7.4, 7.4, 7.4), CF(), Color3.fromRGB(140, 236, 240), Enum.Material.Glass)
+	self.bolha.Transparency = 1
+	self.pranchaPecas = {}
+	self.pranchaLugares = {}
+	self.pranchaCfs = {}
+	local boneco, quadril = bonecoSimples()
+	self:usar(boneco, quadril)
+	return self
+end
+
+-- Passa a usar este modelo (o avatar do jogador)
+function Corredor:usar(modelo, alturaQuadril)
+	local tronco = modelo:FindFirstChild("HumanoidRootPart")
+	local cabeca = modelo:FindFirstChild("Head")
+	if not tronco or not cabeca then
+		modelo:Destroy()
+		return false
+	end
+	local humano = modelo:FindFirstChildOfClass("Humanoid")
+	if humano then
+		alturaQuadril = humano.HipHeight
+		humano.EvaluateStateMachine = false
+		humano.RequiresNeck = false
+		humano.BreakJointsOnDeath = false
+		humano.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humano.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		-- sem o Animator, só as nossas animações mexem nas juntas
+		local animador = humano:FindFirstChildOfClass("Animator")
+		if animador then
+			animador:Destroy()
+		end
+	end
+	local altura = alturaQuadril + tronco.Size.Y + cabeca.Size.Y
+	local escala = math.min(1, ALTURA_MAXIMA / altura)
+	if escala < 0.99 then
+		modelo:ScaleTo(escala)
+		alturaQuadril = alturaQuadril * escala
+	end
+
+	local juntas, partes = {}, {}
+	for _, item in ipairs(modelo:GetDescendants()) do
+		if item:IsA("BasePart") then
+			item.CanCollide = false
+			item.CanTouch = false
+			item.CanQuery = false
+			item.Massless = true
+			item.Anchored = item == tronco
+			if item ~= tronco then
+				table.insert(partes, item)
+			end
+		elseif item:IsA("Decal") then
+			table.insert(partes, item)
+		elseif item:IsA("Motor6D") or item:IsA("AnimationConstraint") then
+			juntas[item.Name] = item
+		end
+	end
+	if self.modelo then
+		self.modelo:Destroy()
+	end
+	self.modelo = modelo
+	self.tronco = tronco
+	self.juntas = juntas
+	self.partes = partes
+	self.escondido = nil
+	self.quadril = alturaQuadril -- do chão até a parte de baixo do tronco
+	self.meioTronco = tronco.Size.Y / 2
+	self.costas = 0.5 * tronco.Size.Z + 0.35
+	modelo.Name = "Corredor"
+	modelo.Parent = self.pai
+	return true
+end
+
+function Corredor:trocarPrancha(spec)
+	for _, p in ipairs(self.pranchaPecas) do
+		p:Destroy()
+	end
+	self.pranchaPecas = {}
+	self.pranchaLugares = {}
+	self.pranchaCfs = {}
+	Modelos.montarPrancha(spec, function(forma, tamanho, onde, cor, material)
+		table.insert(self.pranchaPecas, peca(self.pai, forma, tamanho * TAMANHO_PRANCHA, CF(), cor, material))
+		table.insert(self.pranchaLugares, onde.Rotation + onde.Position * TAMANHO_PRANCHA)
+	end)
+end
+
+function Corredor:mostrarBolha(ligada)
+	self.bolha.Transparency = if ligada then 0.65 else 1
+end
+
+-- pisca quando está invencível
+function Corredor:visivel(sim)
+	if self.escondido == not sim then
+		return
+	end
+	self.escondido = not sim
+	for _, parte in ipairs(self.partes) do
+		parte.LocalTransparencyModifier = if sim then 0 else 0.75
+	end
+	for _, parte in ipairs(self.pranchaPecas) do
+		parte.LocalTransparencyModifier = if sim then 0 else 0.75
+	end
+end
+
+------------------------------------------------------------------ animar
+
+function Corredor:girar(nome, x, y, z)
+	local junta = self.juntas[nome]
+	if junta then
+		junta.Transform = ANG(x, y, z)
+	end
+end
+
+--[[ raiz: CFrame dos pés    modo: parado, correndo, pulando, girando, deslizando, surfando, caido
+	fase: passo da corrida   t: relógio
+	Ângulo positivo leva a perna ou o braço para a frente. Joelho dobra com ângulo negativo. ]]
+function Corredor:pose(raiz, modo, fase, t)
+	local s, k = math.sin(fase), math.cos(fase)
+	local alto = self.quadril -- altura do quadril
+	local inclina, vira, torce, cabeca = 0, 0, 0, 0
+	local pernaE, pernaD, joelhoE, joelhoD = 0, 0, 0, 0
+	local bracoE, bracoD, abreE, abreD, cotoveloE, cotoveloD = 0, 0, 0.1, 0.1, 0.1, 0.1
+	local prancha = "costas"
+
+	if modo == "correndo" then
+		alto = alto + math.abs(k) * 0.3 - 0.1
+		inclina = -0.26
+		torce = s * 0.18
+		pernaE, pernaD = 0.3 + s * 0.95, 0.3 - s * 0.95
+		-- o joelho dobra mais quando a perna está voltando para a frente
+		joelhoE, joelhoD = -0.35 - math.max(0, k) * 1.25, -0.35 - math.max(0, -k) * 1.25
+		bracoE, bracoD = -s * 1.05, s * 1.05
+		cotoveloE, cotoveloD = 1.5, 1.5
+		cabeca = 0.18
+	elseif modo == "pulando" then
+		inclina = -0.12
+		pernaE, pernaD, joelhoE, joelhoD = 1.35, 0.1, -1.5, -0.9
+		bracoE, bracoD, abreE, abreD = 2.5, 1.9, 0.5, 0.7
+		cotoveloE, cotoveloD = 0.3, 0.3
+	elseif modo == "girando" then
+		raiz = raiz * CF(0, 2.6, 0) * ANG(-fase, 0, 0) * CF(0, -2.6, 0)
+		pernaE, pernaD, joelhoE, joelhoD = 1.6, 1.6, -2, -2
+		bracoE, bracoD, cotoveloE, cotoveloD = 1, 1, 1.2, 1.2
+	elseif modo == "deslizando" then
+		-- deitado para trás em cima da prancha
+		alto, inclina = 0.95, 1.08
+		pernaE, pernaD, joelhoE, joelhoD = 1.5, 1.75, -0.1, -0.75
+		bracoE, bracoD, abreE, abreD = 0.3, 1.2, 1.1, 0.5
+		cabeca = -0.7
+		prancha = "chao"
+	elseif modo == "surfando" then
+		-- de lado, joelhos dobrados e braços abertos
+		vira = -1.15
+		alto = alto - 0.55 + math.sin(t * 5) * 0.08
+		inclina = -0.2 + math.sin(t * 3) * 0.06
+		pernaE, pernaD, joelhoE, joelhoD = 0.75, 0.55, -1.15, -1.05
+		bracoE, bracoD = 0.2, 0.2
+		abreE, abreD = 1.35 + math.sin(t * 4) * 0.2, 1.35 - math.sin(t * 4) * 0.2
+		cotoveloE, cotoveloD = 0.25, 0.25
+		prancha = "pes"
+	elseif modo == "caido" then
+		alto, inclina = 0.75, 1.35
+		pernaE, pernaD, joelhoE, joelhoD = 1.7, 1.3, -0.5, -0.2
+		bracoE, bracoD, abreE, abreD = 0.3, 0.3, 1.3, 1.3
+		cabeca = -0.5 + math.sin(t * 5) * 0.12
+		prancha = "caida"
+	else -- parado, dando tchau
+		alto = alto + math.sin(t * 2.2) * 0.03
+		torce = math.sin(t * 1.1) * 0.05
+		bracoE, abreE, cotoveloE = -0.1, 0.35, 0.5
+		bracoD, abreD, cotoveloD = 0, 2.45, 0.35 + math.sin(t * 7) * 0.35
+		pernaE, joelhoE = 0.12, -0.2
+		prancha = "fincada"
+	end
+
+	local quadril = raiz * CF(0, alto, 0)
+	local tronco = quadril * ANG(0, vira, 0) * ANG(inclina, 0, 0) * CF(0, self.meioTronco, 0)
+	self.tronco.CFrame = tronco
+	self:girar("Waist", 0, torce, 0)
+	self:girar("Neck", cabeca, -torce - vira * 0.6, 0)
+	-- as pernas não se inclinam junto com o tronco
+	self:girar("LeftHip", pernaE - inclina, 0, if modo == "surfando" then -0.35 else 0)
+	self:girar("RightHip", pernaD - inclina, 0, if modo == "surfando" then 0.35 else 0)
+	self:girar("LeftKnee", joelhoE, 0, 0)
+	self:girar("RightKnee", joelhoD, 0, 0)
+	self:girar("LeftShoulder", bracoE, 0, -abreE)
+	self:girar("RightShoulder", bracoD, 0, abreD)
+	self:girar("LeftElbow", cotoveloE, 0, 0)
+	self:girar("RightElbow", cotoveloD, 0, 0)
+
+	-- a prancha: deitada fica com o bico para a frente (-Z)
+	local deitada = ANG(-PI / 2, 0, 0)
+	local lugar
+	if prancha == "costas" then
+		lugar = tronco * CF(0, 0.15, self.costas) * ANG(0, PI, 0.6)
+	elseif prancha == "chao" then
+		lugar = raiz * CF(0, 0.32, -0.3) * deitada
+	elseif prancha == "pes" then
+		lugar = raiz * CF(0, 0.05, 0) * ANG(0.08 + math.sin(t * 5) * 0.05, 0, 0) * deitada
+	elseif prancha == "caida" then
+		lugar = raiz * CF(3, 0.35, 1) * ANG(0, 0.9, 0) * deitada
+	else
+		lugar = raiz * CF(-2.2, 1.75, 0.2) * ANG(0, 0, 0.08)
+	end
+	for i, onde in ipairs(self.pranchaLugares) do
+		self.pranchaCfs[i] = lugar * onde
+	end
+	workspace:BulkMoveTo(self.pranchaPecas, self.pranchaCfs, Enum.BulkMoveMode.FireCFrameChanged)
+	self.bolha.CFrame = raiz * CF(0, 2.9, 0)
+end
+
+return Corredor
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="24">
+          <Properties>
+            <string name="Name">Interface</string>
+            <string name="Source"><![CDATA[--[[
+	Interface: placar, loja, ranking, resultado e botões.
+
+	Cada modo mostra só o que precisa, para nada ficar em cima de nada:
+	  "ilha"    -> botão CORRER, Loja e Ranking
+	  "corrida" -> placar em cima; o resto da tela fica livre para o dedo
+	  "pausa"   -> continuar ou voltar para a praia
+	  "fim"     -> resultado e CORRER DE NOVO
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Regras = require(ReplicatedStorage.Shared.Regras)
+local Tela = require(ReplicatedStorage.Shared.Tela)
+local Modelos = require(script.Parent.Modelos)
+
+local jogador = Players.LocalPlayer
+local rgb = Color3.fromRGB
+local FONTE = Enum.Font.FredokaOne
+
+local COR = {
+	branco = rgb(255, 255, 255),
+	texto = rgb(20, 62, 98),
+	suave = rgb(96, 128, 150),
+	fundo = rgb(255, 249, 236),
+	cartao = rgb(255, 234, 200),
+	verde = rgb(20, 184, 166),
+	azul = rgb(40, 128, 190),
+	rosa = rgb(255, 98, 88),
+	amarelo = rgb(255, 180, 40),
+	cinza = rgb(160, 172, 180),
+	escuro = rgb(12, 44, 76),
+}
+
+local Interface = {}
+Interface.__index = Interface
+
+------------------------------------------------------------------ peças básicas
+
+local function criar(classe, props, pai)
+	local item = Instance.new(classe)
+	for nome, valor in pairs(props) do
+		item[nome] = valor
+	end
+	item.Parent = pai
+	return item
+end
+
+local function canto(pai, raio)
+	return criar("UICorner", { CornerRadius = UDim.new(0, raio) }, pai)
+end
+
+local function contorno(pai, cor, grossura, transparencia)
+	return criar("UIStroke", { Color = cor, Thickness = grossura, Transparency = transparencia or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pai)
+end
+
+local function quadro(pai, props)
+	props.BorderSizePixel = 0
+	props.BackgroundColor3 = props.BackgroundColor3 or COR.fundo
+	return criar("Frame", props, pai)
+end
+
+local function texto(pai, props)
+	props.BackgroundTransparency = 1
+	props.Font = props.Font or FONTE
+	props.TextColor3 = props.TextColor3 or COR.texto
+	props.TextSize = props.TextSize or 22
+	return criar("TextLabel", props, pai)
+end
+
+-- texto claro com borda escura, para ler em cima do cenário
+local function textoSolto(pai, props)
+	props.TextColor3 = props.TextColor3 or COR.branco
+	local t = texto(pai, props)
+	criar("UIStroke", { Color = COR.escuro, Thickness = 2.5, Transparency = 0.15 }, t)
+	return t
+end
+
+local function botao(pai, props, cor, aoTocar)
+	props.BackgroundColor3 = cor
+	props.BorderSizePixel = 0
+	props.AutoButtonColor = true
+	props.Font = FONTE
+	props.TextColor3 = COR.branco
+	props.TextSize = props.TextSize or 24
+	local b = criar("TextButton", props, pai)
+	canto(b, 18)
+	contorno(b, COR.branco, 3)
+	criar("UIGradient", { Rotation = 90, Color = ColorSequence.new(COR.branco, rgb(228, 214, 214)) }, b)
+	b.Activated:Connect(aoTocar)
+	return b
+end
+
+------------------------------------------------------------------ montagem
+
+function Interface.novo(acoes)
+	local self = setmetatable({}, Interface)
+	self.acoes = acoes
+	self.modoAtual = ""
+	self.perfil = nil
+	self.lista = {}
+	self.aba = "melhorias"
+
+	self.gui = criar("ScreenGui", {
+		Name = "Corrida", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, jogador:WaitForChild("PlayerGui"))
+
+	self:montarPlacar()
+	self:montarIlha()
+	self:montarPausa()
+	self:montarFim()
+	self:montarLoja()
+	self:montarRanking()
+	self:montarAvisos()
+	self:montarAbertura()
+	return self
+end
+
+local function pilula(pai, props)
+	props.BackgroundColor3 = COR.escuro
+	props.BackgroundTransparency = 0.3
+	local q = quadro(pai, props)
+	canto(q, 20)
+	return q
+end
+
+-- Logotipo: letras em plaquinhas tortas, cada uma num balanço, com ondinhas embaixo
+local function logo(pai, onde, escala)
+	local q = quadro(pai, { AnchorPoint = Vector2.new(0.5, 0.5), Position = onde, Size = UDim2.fromOffset(600, 120), BackgroundTransparency = 1 })
+	criar("UIScale", { Scale = escala }, q)
+	local sol = quadro(q, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(300, 56), Size = UDim2.fromOffset(132, 132), BackgroundColor3 = COR.amarelo })
+	canto(sol, 66)
+	local cores = { COR.rosa, COR.amarelo, COR.verde, COR.azul }
+	local letras = { "S", "U", "R", "F", "", "R", "U", "N" }
+	for i, letra in ipairs(letras) do
+		if letra ~= "" then
+			local placa = quadro(q, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(300 + (i - 4.5) * 70, 58 + (if i % 2 == 0 then 8 else -6)), Size = UDim2.fromOffset(66, 86), BackgroundColor3 = cores[(i - 1) % 4 + 1], Rotation = if i % 2 == 0 then 6 else -7 })
+			canto(placa, 22)
+			contorno(placa, COR.fundo, 5)
+			texto(placa, { Size = UDim2.fromScale(1, 1), Text = letra, TextColor3 = COR.fundo, TextSize = 74 })
+		end
+	end
+	for i = 0, 15 do
+		local gota = quadro(q, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(38 + i * 35, 112 + (if i % 2 == 0 then 4 else -2)), Size = UDim2.fromOffset(38, 16), BackgroundColor3 = COR.fundo })
+		canto(gota, 8)
+	end
+	return q
+end
+
+function Interface:montarPlacar()
+	local tela = quadro(self.gui, { Name = "Placar", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
+	self.placar = tela
+
+	-- esquerda: estrelinhas, vidas e poderes
+	local esquerda = quadro(tela, { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(150, 230), BackgroundTransparency = 1 })
+	Tela.escalar(esquerda)
+	local p1 = pilula(esquerda, { Size = UDim2.fromOffset(140, 44) })
+	self.txtEstrelas = texto(p1, { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(12, 0), Text = "⭐ 0", TextColor3 = COR.branco, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left })
+	self.pilulaVidas = pilula(esquerda, { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(120, 38) })
+	self.txtVidas = texto(self.pilulaVidas, { Size = UDim2.fromScale(1, 1), Text = "", TextSize = 22 })
+	self.barras = {}
+	for i, tipo in ipairs(Config.ORDEM_PODERES) do
+		local info = Config.PODERES[tipo]
+		local barra = pilula(esquerda, { Position = UDim2.fromOffset(0, 94 + (i - 1) * 42), Size = UDim2.fromOffset(140, 36), Visible = false })
+		texto(barra, { Size = UDim2.fromOffset(38, 36), Text = info.icone, TextSize = 22 })
+		local trilho = quadro(barra, { Position = UDim2.fromOffset(40, 12), Size = UDim2.fromOffset(88, 12), BackgroundColor3 = COR.branco, BackgroundTransparency = 0.7 })
+		canto(trilho, 6)
+		local cheio = quadro(trilho, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = COR.amarelo })
+		canto(cheio, 6)
+		self.barras[tipo] = { quadro = barra, cheio = cheio }
+	end
+
+	-- centro: distância e quem é o próximo do ranking
+	local centro = quadro(tela, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(240, 92), BackgroundTransparency = 1 })
+	Tela.escalar(centro)
+	self.txtDistancia = textoSolto(centro, { Size = UDim2.new(1, 0, 0, 52), Text = "0 m", TextSize = 48 })
+	self.txtRival = textoSolto(centro, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 26), Text = "", TextSize = 18 })
+
+	-- direita: pausa e som
+	local direita = quadro(tela, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(136, 64), BackgroundTransparency = 1 })
+	Tela.escalar(direita)
+	self.botaoSom = botao(direita, { Size = UDim2.fromOffset(64, 60), Text = "🔊", TextSize = 28 }, COR.azul, function()
+		self.botaoSom.Text = if self.acoes.som() then "🔊" else "🔇"
+	end)
+	botao(direita, { Position = UDim2.fromOffset(72, 0), Size = UDim2.fromOffset(64, 60), Text = "II", TextSize = 28 }, COR.azul, self.acoes.pausar)
+end
+
+function Interface:montarIlha()
+	local tela = quadro(self.gui, { Name = "Ilha", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
+	self.ilha = tela
+	local fila = quadro(tela, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(640, 88), BackgroundTransparency = 1 })
+	Tela.caber(fila, 640, 88, 1)
+	botao(fila, { Position = UDim2.fromOffset(4, 10), Size = UDim2.fromOffset(150, 72), Text = "🛒 Loja", TextSize = 26 }, COR.rosa, function()
+		self:abrir("loja")
+	end)
+	botao(fila, { Position = UDim2.fromOffset(170, 0), Size = UDim2.fromOffset(300, 86), Text = "▶ CORRER", TextSize = 42 }, COR.verde, self.acoes.correr)
+	botao(fila, { Position = UDim2.fromOffset(486, 10), Size = UDim2.fromOffset(150, 72), Text = "🏆 Ranking", TextSize = 26 }, COR.azul, function()
+		self:abrir("ranking")
+	end)
+
+	local topo = pilula(tela, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(170, 80) })
+	Tela.escalar(topo)
+	self.txtIlhaEstrelas = texto(topo, { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 34), TextColor3 = COR.branco, Text = "⭐ 0", TextSize = 26 })
+	self.txtIlhaRecorde = texto(topo, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 28), TextColor3 = COR.branco, Text = "Recorde: 0 m", TextSize = 19 })
+end
+
+-- fundo escurinho que cobre a tela toda
+local function cortina(gui, nome, camada)
+	return criar("TextButton", {
+		Name = nome, Text = "", AutoButtonColor = false, BorderSizePixel = 0, Visible = false, ZIndex = camada,
+		Position = UDim2.fromOffset(-200, -200), Size = UDim2.new(1, 400, 1, 400),
+		BackgroundColor3 = COR.escuro, BackgroundTransparency = 0.5,
+	}, gui)
+end
+
+local function cartao(pai, largura, altura)
+	local c = quadro(pai, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(largura, altura) })
+	canto(c, 26)
+	contorno(c, COR.branco, 4)
+	return c
+end
+
+function Interface:montarPausa()
+	self.pausa = cortina(self.gui, "Pausa", 2)
+	local c = cartao(self.pausa, 340, 270)
+	Tela.caber(c, 340, 270, 1)
+	texto(c, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 46), Text = "Pausa", TextSize = 38 })
+	botao(c, { Position = UDim2.fromOffset(30, 78), Size = UDim2.fromOffset(280, 78), Text = "▶ Continuar", TextSize = 32 }, COR.verde, self.acoes.pausar)
+	botao(c, { Position = UDim2.fromOffset(30, 176), Size = UDim2.fromOffset(280, 64), Text = "Terminar corrida", TextSize = 24 }, COR.cinza, self.acoes.desistir)
+end
+
+function Interface:montarFim()
+	self.fim = cortina(self.gui, "Fim", 2)
+	self.fim.BackgroundTransparency = 0.7
+	local c = cartao(self.fim, 440, 396)
+	Tela.caber(c, 448, 404, 1)
+	self.txtFimTitulo = texto(c, { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 36), Text = "", TextSize = 28 })
+	self.txtFimDistancia = texto(c, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 70), Text = "", TextSize = 64 })
+	self.txtFimRecorde = texto(c, { Position = UDim2.fromOffset(0, 126), Size = UDim2.new(1, 0, 0, 28), Text = "", TextSize = 21, TextColor3 = COR.suave })
+	local faixa = quadro(c, { Position = UDim2.fromOffset(24, 164), Size = UDim2.new(1, -48, 0, 46), BackgroundColor3 = COR.cartao })
+	canto(faixa, 16)
+	self.txtFimEstrelas = texto(faixa, { Size = UDim2.fromScale(1, 1), Text = "", TextSize = 23 })
+	botao(c, { Position = UDim2.fromOffset(24, 226), Size = UDim2.new(1, -48, 0, 84), Text = "▶ CORRER DE NOVO", TextSize = 34 }, COR.verde, self.acoes.correr)
+	botao(c, { Position = UDim2.fromOffset(24, 324), Size = UDim2.fromOffset(122, 54), Text = "🛒 Loja", TextSize = 21 }, COR.rosa, function()
+		self:abrir("loja")
+	end)
+	botao(c, { Position = UDim2.fromOffset(159, 324), Size = UDim2.fromOffset(122, 54), Text = "🏆 Ranking", TextSize = 20 }, COR.azul, function()
+		self:abrir("ranking")
+	end)
+	botao(c, { Position = UDim2.fromOffset(294, 324), Size = UDim2.fromOffset(122, 54), Text = "🏖️ Praia", TextSize = 21 }, COR.amarelo, self.acoes.ilha)
+end
+
+-- Janela com título, X e lista que rola. Fica em pé quando a tela está em pé.
+function Interface:janela(nome, titulo, topoLista)
+	local fundo = cortina(self.gui, nome, 5)
+	local c = cartao(fundo, 640, 430)
+	local escala = criar("UIScale", {}, c)
+	Tela.observar(function(t)
+		local largura, altura = 640, 430
+		if t.Y > t.X then
+			largura, altura = 440, 660
+		end
+		c.Size = UDim2.fromOffset(largura, altura)
+		escala.Scale = math.clamp(math.min((t.X - 16) / largura, (t.Y - 12) / altura), 0.3, 1.15)
+	end)
+	texto(c, { Position = UDim2.fromOffset(24, 12), Size = UDim2.new(1, -240, 0, 44), Text = titulo, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left })
+	botao(c, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(54, 50), Text = "X", TextSize = 26 }, COR.rosa, function()
+		self:fecharJanelas()
+	end)
+	local lista = criar("ScrollingFrame", {
+		Position = UDim2.fromOffset(16, topoLista), Size = UDim2.new(1, -32, 1, -topoLista - 16), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 8, ScrollBarImageColor3 = COR.suave, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, c)
+	criar("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, lista)
+	criar("UIPadding", { PaddingRight = UDim.new(0, 14), PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }, lista)
+	return fundo, c, lista
+end
+
+function Interface:montarLoja()
+	local fundo, c, lista = self:janela("Loja", "Loja", 126)
+	self.loja, self.listaLoja = fundo, lista
+	self.txtLojaEstrelas = texto(c, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -78, 0, 14), Size = UDim2.fromOffset(150, 42), Text = "⭐ 0", TextSize = 25, TextXAlignment = Enum.TextXAlignment.Right })
+	self.abaMelhorias = botao(c, { Position = UDim2.fromOffset(20, 66), Size = UDim2.new(0.5, -28, 0, 50), Text = "Melhorias", TextSize = 22 }, COR.verde, function()
+		self.aba = "melhorias"
+		self:desenharLoja()
+	end)
+	self.abaPranchas = botao(c, { Position = UDim2.new(0.5, 8, 0, 66), Size = UDim2.new(0.5, -28, 0, 50), Text = "Pranchas", TextSize = 22 }, COR.cinza, function()
+		self.aba = "pranchas"
+		self:desenharLoja()
+	end)
+end
+
+function Interface:montarRanking()
+	local fundo, _, lista = self:janela("Ranking", "🏆 Ranking mundial", 70)
+	self.ranking, self.listaRanking = fundo, lista
+end
+
+-- Tela de entrada: só aparece enquanto o avatar está chegando
+function Interface:montarAbertura()
+	self.abertura = quadro(self.gui, { Name = "Abertura", Position = UDim2.fromOffset(-200, -200), Size = UDim2.new(1, 400, 1, 400), BackgroundColor3 = COR.branco, ZIndex = 20 })
+	criar("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rgb(255, 150, 120)), ColorSequenceKeypoint.new(0.55, rgb(255, 214, 140)),
+		ColorSequenceKeypoint.new(0.56, rgb(28, 170, 180)), ColorSequenceKeypoint.new(1, rgb(16, 90, 140)),
+	}) }, self.abertura)
+	local meio = quadro(self.abertura, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(640, 220), BackgroundTransparency = 1 })
+	Tela.caber(meio, 660, 240, 1.2)
+	logo(meio, UDim2.fromScale(0.5, 0.4), 1)
+	texto(meio, { Position = UDim2.fromScale(0, 0.8), Size = UDim2.new(1, 0, 0, 40), Text = "Preparando a prancha...", TextColor3 = COR.branco, TextSize = 26 })
+end
+
+function Interface:fecharAbertura()
+	local tela = self.abertura
+	if not tela then
+		return
+	end
+	self.abertura = nil
+	TweenService:Create(tela, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0, -200, -1.4, -400) }):Play()
+	task.delay(0.6, function()
+		tela:Destroy()
+	end)
+end
+
+function Interface:montarAvisos()
+	-- nome da zona nova
+	self.txtZona = textoSolto(self.gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.25), Size = UDim2.fromOffset(600, 60), Text = "", TextSize = 40, Visible = false })
+	Tela.caber(self.txtZona, 1150, 60, 1)
+	-- dicas de como jogar
+	self.txtDica = textoSolto(self.gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91), Size = UDim2.fromOffset(620, 60), Text = "", TextSize = 36, TextColor3 = rgb(255, 240, 140), Visible = false })
+	Tela.caber(self.txtDica, 620, 60, 1)
+	-- recadinhos (compra feita, sem conexão...)
+	self.aviso = pilula(self.gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.fromOffset(500, 46), Visible = false, ZIndex = 9 })
+	self.aviso.BackgroundTransparency = 0.1
+	self.txtAviso = texto(self.aviso, { Size = UDim2.fromScale(1, 1), Text = "", TextColor3 = COR.branco, TextSize = 21, ZIndex = 9 })
+	Tela.caber(self.aviso, 500, 46, 1)
+end
+
+------------------------------------------------------------------ mostrar e esconder
+
+function Interface:modo(nome)
+	self.modoAtual = nome
+	self.placar.Visible = nome == "corrida" or nome == "pausa"
+	self.ilha.Visible = nome == "ilha"
+	self.pausa.Visible = nome == "pausa"
+	self.fim.Visible = nome == "fim"
+	self:fecharJanelas()
+	if nome ~= "corrida" then
+		self.txtDica.Visible = false
+		self.txtZona.Visible = false
+	end
+end
+
+function Interface:abrir(qual)
+	self.loja.Visible = qual == "loja"
+	self.ranking.Visible = qual == "ranking"
+	if qual == "loja" then
+		self:desenharLoja()
+	else
+		self:desenharRanking()
+		self.acoes.pedirRanking()
+	end
+end
+
+function Interface:fecharJanelas()
+	self.loja.Visible = false
+	self.ranking.Visible = false
+end
+
+function Interface:janelaAberta()
+	return self.loja.Visible or self.ranking.Visible
+end
+
+function Interface:avisar(mensagem)
+	self.txtAviso.Text = mensagem
+	-- com a loja aberta o aviso sobe, para não tapar os botões de comprar
+	local aberta = self:janelaAberta()
+	self.aviso.AnchorPoint = Vector2.new(0.5, if aberta then 0 else 1)
+	self.aviso.Position = if aberta then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0.5, 0, 1, -112)
+	self.aviso.Visible = true
+	self.vezAviso = (self.vezAviso or 0) + 1
+	local vez = self.vezAviso
+	task.delay(3, function()
+		if self.vezAviso == vez then
+			self.aviso.Visible = false
+		end
+	end)
+end
+
+function Interface:mostrarZona(zona)
+	local t = self.txtZona
+	t.Text = zona.icone .. " " .. zona.nome
+	t.Visible = true
+	t.Position = UDim2.fromScale(0.5, 0.24)
+	TweenService:Create(t, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.3) }):Play()
+	self.vezZona = (self.vezZona or 0) + 1
+	local vez = self.vezZona
+	task.delay(2.2, function()
+		if self.vezZona == vez then
+			t.Visible = false
+		end
+	end)
+end
+
+function Interface:dica(mensagem)
+	if mensagem then
+		self.txtDica.Text = mensagem
+	end
+	self.txtDica.Visible = mensagem ~= nil
+end
+
+------------------------------------------------------------------ dados
+
+-- só mexe na tela quando o valor muda (mais leve no celular)
+local function trocar(rotulo, valor)
+	if rotulo.Text ~= valor then
+		rotulo.Text = valor
+	end
+end
+
+function Interface:atualizarPlacar(metros, estrelas, vidas, poderes)
+	trocar(self.txtDistancia, Regras.numero(metros) .. " m")
+	if estrelas > (self.estrelasAntes or 0) then
+		-- o contador dá um pulinho
+		self.txtEstrelas.TextSize = 33
+		TweenService:Create(self.txtEstrelas, TweenInfo.new(0.22), { TextSize = 26 }):Play()
+	end
+	self.estrelasAntes = estrelas
+	trocar(self.txtEstrelas, "⭐ " .. Regras.numero(estrelas))
+	trocar(self.txtVidas, string.rep("❤️", vidas))
+	self.pilulaVidas.Visible = vidas > 0
+	for tipo, barra in pairs(self.barras) do
+		local p = poderes[tipo]
+		barra.quadro.Visible = p ~= nil
+		if p then
+			barra.cheio.Size = UDim2.fromScale(math.clamp(p.resta / p.total, 0, 1), 1)
+		end
+	end
+	-- a pessoa do ranking que está logo à frente
+	local rival = nil
+	for i = #self.lista, 1, -1 do
+		local item = self.lista[i]
+		if item.metros > metros and item.userId ~= jogador.UserId then
+			rival = item
+			break
+		end
+	end
+	if rival then
+		trocar(self.txtRival, "🏆 Passe " .. rival.nome .. ": " .. Regras.numero(rival.metros) .. " m")
+	elseif #self.lista > 0 and metros > 0 then
+		trocar(self.txtRival, "🏆 Você está em 1º lugar!")
+	else
+		trocar(self.txtRival, "")
+	end
+end
+
+function Interface:definirPerfil(perfil)
+	self.perfil = perfil
+	self.txtIlhaEstrelas.Text = "⭐ " .. Regras.numero(perfil.estrelas)
+	self.txtIlhaRecorde.Text = "Recorde: " .. Regras.numero(perfil.recorde) .. " m"
+	self.txtLojaEstrelas.Text = "⭐ " .. Regras.numero(perfil.estrelas)
+	if self.loja.Visible then
+		self:desenharLoja()
+	end
+end
+
+function Interface:resultado(metros, estrelas, dados)
+	self.txtFimDistancia.Text = Regras.numero(metros) .. " m"
+	self.txtFimEstrelas.Text = "⭐ +" .. Regras.numero(estrelas) .. " estrelinhas"
+	self.txtFimTitulo.Text = "Boa corrida!"
+	self.txtFimTitulo.TextColor3 = COR.texto
+	if not dados then
+		self.txtFimRecorde.Text = "Conferindo o resultado..."
+		return
+	end
+	if not dados.valida then
+		self.txtFimRecorde.Text = dados.motivo or "Esta corrida não foi salva."
+		self.txtFimEstrelas.Text = "⭐ +0 estrelinhas"
+		return
+	end
+	self.txtFimDistancia.Text = Regras.numero(dados.metros) .. " m"
+	self.txtFimEstrelas.Text = "⭐ +" .. Regras.numero(dados.premio) .. "   (total " .. Regras.numero(dados.perfil.estrelas) .. ")"
+	if dados.novoRecorde then
+		self.txtFimTitulo.Text = "🎉 NOVO RECORDE!"
+		self.txtFimTitulo.TextColor3 = COR.rosa
+	end
+	local posicao = nil
+	for i, item in ipairs(self.lista) do
+		if item.userId == jogador.UserId then
+			posicao = i
+		end
+	end
+	self.txtFimRecorde.Text = "Recorde: " .. Regras.numero(dados.perfil.recorde) .. " m" .. (if posicao then "  •  " .. posicao .. "º no mundo" else "")
+end
+
+function Interface:definirRanking(lista)
+	self.lista = lista
+	if self.ranking.Visible then
+		self:desenharRanking()
+	end
+	self:desenharPlaca()
+end
+
+------------------------------------------------------------------ loja
+
+local function limpar(lista)
+	for _, filho in ipairs(lista:GetChildren()) do
+		if filho:IsA("GuiObject") then
+			filho:Destroy()
+		end
+	end
+end
+
+local function linha(lista, ordem, altura)
+	local q = quadro(lista, { Size = UDim2.new(1, 0, 0, altura), BackgroundColor3 = COR.cartao, LayoutOrder = ordem })
+	canto(q, 18)
+	return q
+end
+
+-- prancha em 3D dentro da loja
+local function vitrine(pai, spec)
+	local vista = criar("ViewportFrame", {
+		Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(96, 104), BackgroundColor3 = rgb(255, 224, 170), BorderSizePixel = 0,
+		Ambient = rgb(200, 195, 200), LightColor = COR.branco, LightDirection = Vector3.new(-1, -2, 2),
+	}, pai)
+	canto(vista, 16)
+	local camera = criar("Camera", { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(1.5, 0.6, -8), Vector3.new(0, 0, 0)) }, vista)
+	vista.CurrentCamera = camera
+	Modelos.montarPrancha(spec, function(forma, tamanho, onde, cor, material)
+		Modelos.peca(vista, forma, tamanho, CFrame.Angles(0, 0, 0.3) * onde, cor, material)
+	end)
+end
+
+function Interface:desenharLoja()
+	local perfil = self.perfil
+	limpar(self.listaLoja)
+	self.abaMelhorias.BackgroundColor3 = if self.aba == "melhorias" then COR.verde else COR.cinza
+	self.abaPranchas.BackgroundColor3 = if self.aba == "pranchas" then COR.verde else COR.cinza
+	if not perfil then
+		texto(self.listaLoja, { Size = UDim2.new(1, 0, 0, 60), Text = "Carregando...", TextSize = 22 })
+		return
+	end
+
+	if self.aba == "melhorias" then
+		for i, item in ipairs(Config.MELHORIAS) do
+			local nivel = perfil.melhorias[item.id] or 0
+			local preco = item.precos[nivel + 1]
+			local q = linha(self.listaLoja, i, 96)
+			texto(q, { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 56, 1, 0), Text = item.icone, TextSize = 38 })
+			texto(q, { Position = UDim2.fromOffset(72, 8), Size = UDim2.new(1, -220, 0, 26), Text = item.nome, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left })
+			texto(q, { Position = UDim2.fromOffset(72, 34), Size = UDim2.new(1, -220, 0, 34), Text = item.texto, TextSize = 15, Font = Enum.Font.GothamMedium, TextColor3 = COR.suave, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+			for n = 1, #item.precos do
+				local ponto = quadro(q, { Position = UDim2.new(0, 72 + (n - 1) * 26, 1, -20), Size = UDim2.fromOffset(20, 10), BackgroundColor3 = if n <= nivel then COR.verde else rgb(226, 204, 170) })
+				canto(ponto, 5)
+			end
+			local pode = preco ~= nil and perfil.estrelas >= preco
+			botao(q, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(128, 58), Text = if preco then "⭐ " .. Regras.numero(preco) else "Máximo", TextSize = 22 },
+				if pode then COR.verde else COR.cinza, function()
+					if preco then
+						self.acoes.comprar("melhoria", item.id)
+					end
+				end)
+		end
+	else
+		for i, item in ipairs(Config.PRANCHAS) do
+			local tem = perfil.pranchas[item.id]
+			local usando = perfil.prancha == item.id
+			local q = linha(self.listaLoja, i, 116)
+			vitrine(q, item)
+			texto(q, { Position = UDim2.fromOffset(116, 26), Size = UDim2.new(1, -262, 0, 30), Text = item.nome, TextSize = 25, TextXAlignment = Enum.TextXAlignment.Left })
+			texto(q, { Position = UDim2.fromOffset(116, 56), Size = UDim2.new(1, -262, 0, 40), Text = item.texto, TextSize = 15, Font = Enum.Font.GothamMedium, TextColor3 = COR.suave, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+			local rotulo = if usando then "Usando" elseif tem then "Usar" else "⭐ " .. Regras.numero(item.preco)
+			local cor = if usando then COR.amarelo elseif tem then COR.azul elseif perfil.estrelas >= item.preco then COR.verde else COR.cinza
+			botao(q, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(128, 58), Text = rotulo, TextSize = 22 }, cor, function()
+				if not usando then
+					self.acoes.comprar("prancha", item.id)
+				end
+			end)
+		end
+	end
+end
+
+------------------------------------------------------------------ ranking
+
+local MEDALHAS = { "🥇", "🥈", "🥉" }
+
+function Interface:desenharRanking()
+	limpar(self.listaRanking)
+	if #self.lista == 0 then
+		texto(self.listaRanking, { Size = UDim2.new(1, 0, 0, 80), Text = "Ainda não tem ninguém aqui.\nCorra e seja o primeiro!", TextSize = 22 })
+		return
+	end
+	for i, item in ipairs(self.lista) do
+		local eu = item.userId == jogador.UserId
+		local q = linha(self.listaRanking, i, 48)
+		if eu then
+			q.BackgroundColor3 = rgb(255, 232, 160)
+		end
+		texto(q, { Size = UDim2.fromOffset(64, 48), Text = MEDALHAS[i] or (i .. "º"), TextSize = 23 })
+		texto(q, { Position = UDim2.fromOffset(70, 0), Size = UDim2.new(1, -210, 1, 0), Text = item.nome, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		texto(q, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(120, 48), Text = Regras.numero(item.metros) .. " m", TextSize = 21, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+end
+
+-- Placa 3D da praia, com os 8 primeiros
+function Interface:usarPlaca(placa)
+	if self.placaGui then
+		self.placaGui.Adornee = placa
+		return
+	end
+	self.placaGui = criar("SurfaceGui", {
+		Name = "PlacaRanking", ResetOnSpawn = false, Face = Enum.NormalId.Front, Adornee = placa, LightInfluence = 0,
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30,
+	}, jogador:WaitForChild("PlayerGui"))
+	self:desenharPlaca()
+end
+
+function Interface:desenharPlaca()
+	local gui = self.placaGui
+	if not gui then
+		return
+	end
+	limpar(gui)
+	logo(gui, UDim2.new(0.5, 0, 0, 44), 0.62)
+	texto(gui, { Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 28), Text = "Os melhores do mundo", TextColor3 = COR.branco, TextSize = 24 })
+	if #self.lista == 0 then
+		texto(gui, { Position = UDim2.fromOffset(0, 200), Size = UDim2.new(1, 0, 0, 80), Text = "Corra e seja o primeiro!", TextColor3 = COR.branco, TextSize = 42 })
+	end
+	for i = 1, math.min(8, #self.lista) do
+		local item = self.lista[i]
+		local cor = if item.userId == jogador.UserId then rgb(255, 224, 130) else COR.branco
+		local y = 120 + (i - 1) * 46
+		texto(gui, { Position = UDim2.fromOffset(40, y), Size = UDim2.fromOffset(80, 44), Text = MEDALHAS[i] or (i .. "º"), TextColor3 = cor, TextSize = 36 })
+		texto(gui, { Position = UDim2.fromOffset(130, y), Size = UDim2.new(1, -390, 0, 44), Text = item.nome, TextColor3 = cor, TextSize = 36, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		texto(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40, 0, y), Size = UDim2.fromOffset(210, 44), Text = Regras.numero(item.metros) .. " m", TextColor3 = cor, TextSize = 36, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+end
+
+return Interface
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="25">
+          <Properties>
+            <string name="Name">Main</string>
+            <string name="Source"><![CDATA[--[[
+	Main (aparelho do jogador): a corrida em si.
+
+	Estados:
+	  "ilha"      -> parado na praia, com o ranking atrás
+	  "aquecendo" -> já está correndo, esperando o servidor liberar a pista (bem rápido)
+	  "correndo"  -> valendo!
+	  "pausado"
+	  "fim"       -> bateu e acabou
+]]
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Regras = require(ReplicatedStorage.Shared.Regras)
+local Pista = require(ReplicatedStorage.Shared.Pista)
+local Tela = require(ReplicatedStorage.Shared.Tela)
+local Modelos = require(script.Parent:WaitForChild("Modelos"))
+local Corredor = require(script.Parent:WaitForChild("Corredor"))
+local Mundo = require(script.Parent:WaitForChild("Mundo"))
+local Controles = require(script.Parent:WaitForChild("Controles"))
+local Sons = require(script.Parent:WaitForChild("Sons"))
+local Interface = require(script.Parent:WaitForChild("Interface"))
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local remoteCorrida = remotes:WaitForChild("Corrida")
+local remoteProgresso = remotes:WaitForChild("Progresso")
+local remoteLoja = remotes:WaitForChild("Loja")
+local remoteRanking = remotes:WaitForChild("Ranking")
+
+local C = Config.CORRIDA
+local V = Vector3.new
+local CF = CFrame.new
+local G_PULO = 8 * C.alturaPulo / C.tempoPulo ^ 2
+local G_MOLA = 8 * C.alturaMola / C.tempoMola ^ 2
+
+local jogador = Players.LocalPlayer
+
+-- o jogo usa os próprios controles, então esconde os do Roblox
+GuiService.TouchControlsEnabled = false
+jogador:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.Sensor
+task.spawn(function()
+	for _ = 1, 10 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+local mundo = Mundo.novo()
+local interface = nil
+local corredor = nil
+local pranchaAtual = ""
+
+local estado = "ilha"
+local vez = 0 -- muda a cada corrida: respostas atrasadas de corridas antigas são ignoradas
+local relogio = 0
+local cameraCF = CF(0, 9, 16) -- onde a câmera está
+local olharPara = CF(0, 9, 16) -- a mesma coisa, medida a partir do corredor
+
+-- tudo o que muda durante uma corrida
+local c = {}
+
+local function zerar()
+	c = {
+		id = 0,
+		r = 0, -- posição na pista
+		x = 0,
+		faixa = 2,
+		faixaAntes = 2,
+		y = 0,
+		vy = 0,
+		g = G_PULO,
+		noAr = false,
+		querPular = 0, -- apertou pular pouco antes de cair: pula assim que tocar o chão
+		girando = false,
+		giro = 0,
+		deslizando = 0, -- tempo que falta deslizando
+		deslizarAoCair = false,
+		fase = 0,
+		freio = 1, -- volta para 1 depois de uma batida
+		vidas = 0,
+		estrelas = 0,
+		poderes = {},
+		invencivel = 0,
+		tropeco = 0,
+		impulso = 0, -- até onde vai a Largada na Onda
+		gerador = nil,
+		enviado = 0,
+		niveis = {},
+		fimEm = 0,
+		dica = nil,
+		zona = 1,
+		batida = 0,
+	}
+end
+zerar()
+
+------------------------------------------------------------------ efeitos
+
+local peFalso = Modelos.peca(workspace, "bloco", V(1, 1, 1), CF(), Color3.new(1, 1, 1))
+peFalso.Name = "Efeitos"
+peFalso.Transparency = 1
+
+local function particulas(cor, tamanho, vida, velocidade)
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(cor)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, tamanho), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new(0.15, 1)
+	e.Lifetime = NumberRange.new(vida * 0.6, vida)
+	e.Speed = NumberRange.new(velocidade * 0.5, velocidade)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.LightEmission = 0.5
+	e.Rate = 0
+	e.Parent = peFalso
+	return e
+end
+local brilhoEstrela = particulas(Color3.fromRGB(255, 225, 110), 0.9, 0.45, 12)
+local brilhoBatida = particulas(Color3.fromRGB(255, 255, 255), 2.4, 0.8, 26)
+
+local sombra = Modelos.peca(workspace, "cilindro", V(3.2, 0.06, 3.2), CF(), Color3.fromRGB(50, 40, 90))
+sombra.Transparency = 0.6
+
+-- respingos dos lados quando está na onda, e poeira ao cair
+local respingo = particulas(Color3.fromRGB(225, 255, 252), 1.6, 0.55, 20)
+respingo.SpreadAngle = Vector2.new(70, 20)
+respingo.Acceleration = V(0, -40, 0)
+local poeira = particulas(Color3.fromRGB(255, 236, 196), 1.5, 0.4, 14)
+poeira.SpreadAngle = Vector2.new(90, 12)
+
+-- rastro com a cor da prancha
+local pontaE, pontaD = Instance.new("Attachment"), Instance.new("Attachment")
+pontaE.Position, pontaD.Position = V(-0.35, -1.6, 0.8), V(0.35, -1.6, 0.8)
+pontaE.Parent, pontaD.Parent = peFalso, peFalso
+local rastro = Instance.new("Trail")
+rastro.Attachment0, rastro.Attachment1 = pontaE, pontaD
+rastro.Lifetime = 0.16
+rastro.LightEmission = 0.5
+rastro.Transparency = NumberSequence.new(0.65, 1)
+rastro.Parent = peFalso
+
+-- riscos de vento que passam do lado quando está rápido
+local riscos = {}
+for i = 1, 10 do
+	local p = Modelos.peca(workspace, "bloco", V(0.07, 0.07, 9), CF(0, -500, 0), Color3.fromRGB(255, 255, 255), Enum.Material.Neon)
+	p.Name = "Vento"
+	p.Transparency = 1
+	riscos[i] = { peca = p, z = -i * 14, x = 0, y = 6 }
+end
+
+local zAntes = 0
+local ondaLargada = Modelos.criar.ondaLargada()
+
+local function vestir(id)
+	if pranchaAtual == id then
+		return
+	end
+	pranchaAtual = id
+	local spec = Regras.prancha(id) or Config.PRANCHAS[1]
+	corredor:trocarPrancha(spec)
+	rastro.Color = ColorSequence.new(spec.cor, spec.faixa)
+end
+corredor = Corredor.novo(workspace)
+vestir(Config.PRANCHAS[1].id)
+
+-- Troca o boneco simples pelo avatar do jogador, montado pelo servidor
+local function buscarAvatar()
+	local pasta = ReplicatedStorage:WaitForChild("Avatares", 10)
+	local molde = pasta and pasta:WaitForChild(tostring(jogador.UserId), 20)
+	if not molde then
+		warn("[Surf Run] O avatar não chegou; usando o boneco simples.")
+		return
+	end
+	local limite = os.clock() + 5
+	while #molde:GetDescendants() < (molde:GetAttribute("Pecas") or 0) and os.clock() < limite do
+		task.wait(0.1)
+	end
+	corredor:usar(molde:Clone(), 2)
+end
+
+------------------------------------------------------------------ servidor
+
+local function chamar(remoto, ...)
+	local pacote = table.pack(...)
+	local ok, resposta = pcall(function()
+		return remoto:InvokeServer(table.unpack(pacote, 1, pacote.n))
+	end)
+	if not ok then
+		warn("[Corrida] O servidor não respondeu:", resposta)
+		return nil
+	end
+	return resposta
+end
+
+local avisouSemSalvar = false
+local function receberPerfil(perfil)
+	if not perfil then
+		return
+	end
+	interface:definirPerfil(perfil)
+	vestir(perfil.prancha)
+	if perfil.salva == false and not avisouSemSalvar then
+		avisouSemSalvar = true
+		interface:avisar("Modo teste: o progresso não está sendo salvo.")
+	end
+end
+
+local function pedirRanking()
+	local lista = chamar(remoteRanking)
+	if lista then
+		interface:definirRanking(lista)
+	end
+end
+
+------------------------------------------------------------------ começar e terminar
+
+local function mostrarChat(sim)
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, sim)
+	end)
+end
+
+local function prepararPista()
+	zerar()
+	mundo:reiniciar()
+	interface:usarPlaca(mundo:placa())
+	corredor:visivel(true)
+	corredor:mostrarBolha(false)
+end
+
+local terminar
+
+local function correr()
+	if estado == "correndo" or estado == "aquecendo" or estado == "pausado" then
+		return
+	end
+	vez += 1
+	local minha = vez
+	prepararPista()
+	estado = "aquecendo"
+	interface:modo("corrida")
+	mostrarChat(false)
+	task.spawn(function()
+		local dados = chamar(remoteCorrida, "comecar")
+		if vez ~= minha then
+			return
+		end
+		if not dados then
+			-- sem servidor dá para brincar, mas não vale recorde
+			dados = { id = 0, semente = math.random(1, 1000000), impulso = 0, tutorial = false, vidas = 0 }
+			interface:avisar("Sem conexão: esta corrida não vai ser salva.")
+		else
+			receberPerfil(dados.perfil)
+			c.niveis = dados.perfil.melhorias
+		end
+		c.id = dados.id
+		c.vidas = dados.vidas
+		c.impulso = dados.impulso
+		c.gerador = Pista.nova(dados.semente, dados.impulso, dados.tutorial)
+		mundo:comecarContagem(c.r)
+		c.enviado = os.clock()
+		estado = "correndo"
+	end)
+end
+
+local function irParaIlha()
+	vez += 1
+	prepararPista()
+	estado = "ilha"
+	cameraCF = CFrame.lookAt(V(6, 11, -27), V(0, 9, 10))
+	interface:modo("ilha")
+	mostrarChat(true)
+end
+
+function terminar()
+	if estado ~= "correndo" and estado ~= "pausado" then
+		return
+	end
+	estado = "fim"
+	c.fimEm = os.clock()
+	c.impulso = 0
+	c.poderes = {}
+	corredor:mostrarBolha(false)
+	corredor:visivel(true)
+	local minha = vez
+	local id, dist, estrelas = c.id, c.r - mundo.desloc, c.estrelas
+	local metros = Regras.metros(dist)
+	interface:resultado(metros, estrelas, nil)
+	-- espera só o tombo aparecer
+	task.delay(0.55, function()
+		if vez == minha then
+			interface:modo("fim")
+		end
+	end)
+	task.spawn(function()
+		local dados = nil
+		if id > 0 then
+			dados = chamar(remoteCorrida, "terminar", id, dist, estrelas)
+		end
+		if dados then
+			receberPerfil(dados.perfil)
+			if dados.novoRecorde then
+				pedirRanking()
+			end
+		else
+			dados = { valida = false, motivo = "Sem conexão: esta corrida não foi salva." }
+		end
+		if vez == minha then
+			interface:resultado(metros, estrelas, dados)
+			if dados.novoRecorde then
+				Sons.acorde({ 0, 4, 7, 12, 16, 19 })
+			end
+		end
+	end)
+end
+
+local function pausar()
+	if estado == "correndo" then
+		estado = "pausado"
+		interface:modo("pausa")
+	elseif estado == "pausado" then
+		estado = "correndo"
+		interface:modo("corrida")
+	end
+end
+
+------------------------------------------------------------------ batidas
+
+local function explodir(cor)
+	brilhoBatida.Color = ColorSequence.new(cor)
+	brilhoBatida:Emit(22)
+end
+
+-- Bateu de frente: a bolha salva, depois as vidas extras, depois acaba
+local function bater(fileira, faixa)
+	if c.poderes.bolha then
+		c.poderes.bolha = nil
+		c.invencivel = 1
+		mundo:quebrar(fileira, faixa)
+		explodir(Color3.fromRGB(140, 220, 255))
+		Sons.tocar("estoura")
+	elseif fileira.dica then
+		-- obstáculo de aprendizado: errar aqui não acaba a corrida
+		c.invencivel = 1
+		c.freio = 0.6
+		mundo:quebrar(fileira, faixa)
+		explodir(Color3.fromRGB(255, 240, 180))
+		Sons.tocar("estoura")
+		interface:avisar("Quase! Espere o AGORA para se mexer.")
+	elseif c.vidas > 0 then
+		c.vidas -= 1
+		c.invencivel = 2
+		c.freio = 0.55
+		mundo:quebrar(fileira, faixa)
+		explodir(Color3.fromRGB(255, 130, 160))
+		Sons.tocar("estoura")
+		Sons.acorde({ 0, 7, 12 })
+	else
+		explodir(Color3.fromRGB(255, 255, 255))
+		Sons.tocar("bate")
+		terminar()
+		c.r -= 3 -- cai um pouco antes do obstáculo (só visual, a distância já foi contada)
+	end
+end
+
+local MEIO = { baixo = 1.4, alto = 1.2, cheio = 2 }
+
+local function encosta(celula)
+	if celula == "baixo" then
+		return c.y < 2.4
+	elseif celula == "alto" then
+		return c.deslizando <= 0 and c.y < 9
+	end
+	return celula == "cheio" and c.y < 11
+end
+
+local function conferirBatidas(antes)
+	for _, fileira in ipairs(mundo.fileiras) do
+		if fileira.r - 6 > c.r then
+			break
+		end
+		if fileira.mola and not fileira.molaUsada and c.y < 2.5 and c.r >= fileira.r - 2 and antes <= fileira.r + 2 then
+			if math.abs(c.x - Mundo.xDaFaixa(fileira.mola)) < 3.8 then
+				fileira.molaUsada = true
+				c.g = G_MOLA
+				c.vy = G_MOLA * C.tempoMola / 2
+				c.noAr, c.girando, c.giro, c.deslizando, c.deslizarAoCair = true, true, 0, 0, false
+				Sons.tocar("mola")
+			end
+		end
+		for faixa = 1, 3 do
+			local celula = fileira.celulas[faixa]
+			if celula ~= "" and fileira.ignorar ~= faixa and math.abs(c.x - Mundo.xDaFaixa(faixa)) < 3.7 then
+				local meio = MEIO[celula] + 0.7
+				-- confere o caminho todo do quadro (não atravessa se o celular engasgar)
+				if c.r >= fileira.r - meio and antes <= fileira.r + meio and encosta(celula) and c.invencivel <= 0 then
+					local deLado = antes > fileira.r - meio and faixa == c.faixa and c.faixa ~= c.faixaAntes
+						and math.abs(c.x - Mundo.xDaFaixa(faixa)) > 1.5
+					if deLado and c.tropeco <= 0 then
+						-- raspou de lado: só um susto, volta para a pista de antes
+						c.faixa, c.faixaAntes = c.faixaAntes, c.faixa
+						fileira.ignorar = faixa
+						c.tropeco = 2.5
+						c.freio = 0.75
+						Sons.tocar("pouso")
+						explodir(Color3.fromRGB(255, 240, 180))
+					else
+						bater(fileira, faixa)
+					end
+					return
+				end
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------ comandos do jogador
+
+local function pular()
+	c.noAr = true
+	c.g = G_PULO
+	c.vy = G_PULO * C.tempoPulo / 2
+	c.deslizando = 0
+	c.querPular = 0
+	Sons.tocar("pulo")
+end
+
+local function comando(acao)
+	if estado == "fim" or estado == "ilha" then
+		if (acao == "pular" or acao == "confirmar") and not interface:janelaAberta() then
+			-- no celular recomeça pelo botão; deslizar o dedo aqui não faz nada
+			if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+				return false
+			end
+			if estado == "ilha" or os.clock() - c.fimEm > 0.6 then
+				correr()
+				return true
+			end
+		end
+		return false
+	end
+	if estado == "pausado" then
+		if acao == "confirmar" then
+			pausar()
+		end
+		return true
+	end
+	if acao == "esquerda" or acao == "direita" then
+		local nova = math.clamp(c.faixa + (if acao == "esquerda" then -1 else 1), 1, 3)
+		if nova ~= c.faixa then
+			c.faixaAntes = c.faixa
+			c.faixa = nova
+		end
+	elseif acao == "pular" then
+		if c.noAr then
+			c.querPular = 0.22
+			c.deslizarAoCair = false
+		else
+			pular()
+		end
+	elseif acao == "deslizar" then
+		if c.noAr then
+			-- desce rápido e já cai deslizando
+			c.vy = math.min(c.vy, -48)
+			c.querPular = 0
+			c.g = G_PULO
+			c.girando = false
+			c.deslizarAoCair = true
+		else
+			c.deslizando = C.tempoDeslizar
+			Sons.tocar("desliza")
+		end
+	end
+	return true
+end
+
+------------------------------------------------------------------ cada quadro
+
+local DICAS = {
+	baixo = { "⬆️ AGORA! Dedo para CIMA!", "⬆️ AGORA! Seta para CIMA!" },
+	alto = { "⬇️ AGORA! Dedo para BAIXO!", "⬇️ AGORA! Seta para BAIXO!" },
+	cheio = { "⬅️ Deslize o dedo para os LADOS ➡️", "⬅️ Use as setas dos LADOS ➡️" },
+}
+
+-- a dica chega em dois tempos: quem pula assim que lê "AGORA" passa por cima
+local PREPARE = { baixo = "Olha o obstáculo... espere!", alto = "Olha para cima... espere!" }
+local HORA_DE_AGIR = 32 -- studs antes do obstáculo
+
+local function mostrarDica()
+	local texto = nil
+	for _, fileira in ipairs(mundo.fileiras) do
+		if fileira.dica and fileira.r > c.r then
+			local falta = fileira.r - c.r
+			if falta < 95 then
+				texto = DICAS[fileira.dica][if UserInputService.TouchEnabled then 1 else 2]
+				if falta > HORA_DE_AGIR and PREPARE[fileira.dica] then
+					texto = PREPARE[fileira.dica]
+				end
+			end
+			break
+		end
+	end
+	if texto ~= c.dica then
+		c.dica = texto
+		interface:dica(texto)
+	end
+end
+
+local function andar(dt)
+	local d = if estado == "correndo" then c.r - mundo.desloc else 0
+	local voando = d < c.impulso
+	local antes = c.r
+
+	c.freio = math.min(1, c.freio + dt * 0.5)
+	c.invencivel = math.max(0, c.invencivel - dt)
+	c.tropeco = math.max(0, c.tropeco - dt)
+	c.querPular = math.max(0, c.querPular - dt)
+	local vel = Regras.velocidade(d) * c.freio
+	if voando then
+		vel = C.velImpulso
+		c.y = c.y + (6 - c.y) * math.min(1, dt * 6)
+		c.noAr, c.vy, c.g = true, 0, G_PULO
+		c.deslizando = 0
+		c.invencivel = 1
+		respingo:Emit(3)
+	end
+	c.r += vel * dt
+	c.fase += vel * dt * 0.27
+
+	-- trocar de pista
+	local alvo = Mundo.xDaFaixa(c.faixa)
+	local passo = C.velTroca * dt
+	c.x += math.clamp(alvo - c.x, -passo, passo)
+	if c.x == alvo or math.abs(c.x - alvo) < 0.01 then
+		c.x = alvo
+		c.faixaAntes = c.faixa
+	end
+
+	-- pular, cair e deslizar
+	if c.noAr and not voando then
+		c.y += c.vy * dt - c.g * dt * dt / 2
+		c.vy -= c.g * dt
+		if c.girando then
+			c.giro += dt * math.pi * 4 / C.tempoMola
+		end
+		if c.y <= 0 then
+			c.batida = math.min(1, -c.vy / 60) -- a câmera sente a queda
+			c.y, c.vy, c.noAr, c.girando = 0, 0, false, false
+			poeira:Emit(8)
+			if c.querPular > 0 then
+				pular()
+			elseif c.deslizarAoCair then
+				c.deslizarAoCair = false
+				c.deslizando = C.tempoDeslizar
+				Sons.tocar("desliza")
+			else
+				Sons.tocar("pouso")
+			end
+		end
+	elseif c.deslizando > 0 then
+		c.deslizando = math.max(0, c.deslizando - dt)
+	end
+
+	if estado ~= "correndo" then
+		return
+	end
+
+	-- desenha o que vem pela frente
+	while c.gerador.d + mundo.desloc < c.r + 540 do
+		mundo:fileira(c.gerador:proxima())
+	end
+
+	-- poderes acabando
+	for tipo, p in pairs(c.poderes) do
+		p.resta -= dt
+		if p.resta <= 0 then
+			c.poderes[tipo] = nil
+		end
+	end
+
+	conferirBatidas(antes)
+	if estado ~= "correndo" then
+		return
+	end
+
+	-- estrelas e poderes
+	local altura = if c.deslizando > 0 then 1.2 else 2.6
+	local centro = V(c.x, c.y + altura, mundo:z(c.r))
+	local pegas, pegou = mundo:recolher(c.r, centro, dt, c.poderes.ima ~= nil)
+	if pegas > 0 then
+		c.estrelas += pegas * (if c.poderes.dobro then 2 else 1)
+		brilhoEstrela:Emit(4)
+		Sons.estrela()
+	end
+	for _, tipo in ipairs(pegou) do
+		local total = Regras.duracao(tipo, c.niveis[tipo] or 0)
+		c.poderes[tipo] = { resta = total, total = total }
+		explodir(Color3.fromRGB(255, 240, 150))
+		Sons.acorde({ 7, 12, 16 })
+	end
+	corredor:mostrarBolha(c.poderes.bolha ~= nil)
+
+	-- céu novo a cada 400 m
+	local zona = mundo:zonaEm(c.r)
+	if zona ~= c.zona then
+		c.zona = zona
+		mundo:mudarZona(zona, false)
+		interface:mostrarZona(Config.ZONAS[zona])
+	end
+
+	mostrarDica()
+
+	-- conta para o servidor onde está
+	if c.id > 0 and os.clock() - c.enviado > 5 then
+		c.enviado = os.clock()
+		remoteProgresso:FireServer(c.id, c.r - mundo.desloc, c.estrelas)
+	end
+end
+
+local function moverCamera(dt, z)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	local emPe = Tela.emPe()
+	local campo = if emPe then 82 else 68
+	local alvo
+	local suave = 9
+	if estado == "ilha" then
+		local balanco = math.sin(relogio * 0.4)
+		alvo = CFrame.lookAt(V(balanco * 2.5, 8, z - (if emPe then 26 else 19)), V(0, if emPe then 9 else 8, z + 10))
+		suave = 4
+	elseif estado == "fim" then
+		local a = relogio * 0.25
+		alvo = CFrame.lookAt(V(c.x + math.sin(a) * 9, 8, z + 13), V(c.x, 2, z))
+		suave = 3
+	else
+		local vel = Regras.velocidade(math.max(c.r - mundo.desloc, 0))
+		local rapido = (vel - C.velInicial) / (C.velMaxima - C.velInicial)
+		campo += rapido * 9
+		if c.r - mundo.desloc < c.impulso then
+			campo += 14
+		end
+		local longe = if emPe then 19 else 14.5
+		local sobe = c.y * 0.45
+		alvo = CFrame.lookAt(V(c.x * 0.72, 9.4 + sobe - c.batida * 0.7, z + longe), V(c.x * 0.8, 3 + sobe * 0.9, z - 16))
+	end
+	local k = 1 - math.exp(-suave * dt)
+	if estado == "ilha" or estado == "fim" then
+		cameraCF = cameraCF:Lerp(alvo, k)
+	else
+		-- para a frente acompanha sem atraso; para os lados é macio
+		local relativo = CF(0, 0, -z) * alvo
+		olharPara = olharPara:Lerp(relativo, k)
+		cameraCF = CF(0, 0, z) * olharPara
+	end
+	if estado == "ilha" or estado == "fim" then
+		olharPara = CF(0, 0, -z) * cameraCF
+	end
+	camera.CFrame = cameraCF
+	camera.FieldOfView += (campo - camera.FieldOfView) * math.min(1, dt * 5)
+end
+
+-- Riscos de vento: aparecem aos poucos conforme acelera
+local function soprarVento(dt, z)
+	local d = c.r - mundo.desloc
+	local forca = 0
+	if estado == "correndo" then
+		forca = if d < c.impulso then 1 else math.clamp((Regras.velocidade(d) - C.velInicial - 8) / 40, 0, 1)
+	end
+	for _, risco in ipairs(riscos) do
+		if estado ~= "pausado" then
+			risco.z += (70 + 130 * forca) * dt
+		end
+		if risco.z > 14 then
+			risco.z = -120 - math.random(0, 40)
+			risco.x = (if math.random() < 0.5 then -1 else 1) * math.random(13, 26)
+			risco.y = math.random(3, 18)
+		end
+		risco.peca.CFrame = CF(risco.x, risco.y, z + risco.z)
+		risco.peca.Transparency = 1 - forca * 0.45
+	end
+end
+
+local function quadro(dt)
+	dt = math.min(dt, 0.1) -- se o aparelho travar, não dá um salto enorme
+	if estado ~= "pausado" then
+		relogio += dt
+		if estado == "aquecendo" or estado == "correndo" then
+			andar(dt)
+		end
+		if estado == "fim" and c.y > 0 then
+			c.y = math.max(0, c.y - 30 * dt)
+		end
+		mundo:atualizar(c.r, dt, false)
+	end
+
+	local z = mundo:z(c.r)
+	local raiz = CF(c.x, c.y, z)
+	local modo = "correndo"
+	local fase = c.fase
+	if estado == "ilha" then
+		modo = "parado"
+	elseif estado == "fim" then
+		modo = "caido"
+	else
+		local falta = Mundo.xDaFaixa(c.faixa) - c.x
+		raiz = raiz * CFrame.Angles(0, -falta * 0.06, -falta * 0.035)
+		if c.r - mundo.desloc < c.impulso then
+			modo = "surfando"
+		elseif c.girando then
+			modo, fase = "girando", c.giro
+		elseif c.noAr then
+			modo = "pulando"
+		elseif c.deslizando > 0 then
+			modo = "deslizando"
+		end
+	end
+	corredor:pose(raiz, modo, fase, relogio)
+	if estado ~= "fim" then
+		corredor:visivel(estado ~= "correndo" or c.invencivel <= 0 or modo == "surfando" or math.floor(relogio * 12) % 2 == 0)
+	end
+	peFalso.CFrame = CF(c.x, c.y + 2.6, z - 1)
+	c.batida = math.max(0, c.batida - dt * 5)
+	-- quando tudo volta para perto do zero, o rastro não pode riscar a tela
+	if math.abs(z - zAntes) > 60 then
+		rastro:Clear()
+	end
+	zAntes = z
+	local naOnda = modo == "surfando"
+	if naOnda then
+		ondaLargada:PivotTo(CF(c.x, c.y, z))
+	end
+	ondaLargada.Parent = if naOnda then workspace else nil
+	sombra.CFrame = CF(c.x, 0.08, z) * CFrame.Angles(0, 0, math.pi / 2)
+	sombra.Transparency = math.clamp(0.55 + c.y * 0.02, 0, 0.9)
+
+	moverCamera(dt, z)
+	soprarVento(dt, z)
+
+	if estado == "correndo" or estado == "aquecendo" then
+		local d = if estado == "correndo" then c.r - mundo.desloc else 0
+		interface:atualizarPlacar(Regras.metros(d), c.estrelas, c.vidas, c.poderes)
+	end
+end
+
+------------------------------------------------------------------ ligar tudo
+
+local comprando = false
+interface = Interface.novo({
+	correr = correr,
+	ilha = irParaIlha,
+	pausar = pausar,
+	desistir = terminar,
+	som = Sons.alternar,
+	pedirRanking = function()
+		task.spawn(pedirRanking)
+	end,
+	comprar = function(tipo, id)
+		if comprando then
+			return
+		end
+		comprando = true
+		local resposta = chamar(remoteLoja, tipo, id)
+		comprando = false
+		if not resposta then
+			interface:avisar("Sem conexão. Tente de novo.")
+			return
+		end
+		receberPerfil(resposta.perfil)
+		interface:avisar(resposta.mensagem)
+		if resposta.ok then
+			Sons.acorde({ 0, 4, 7, 12 })
+		end
+	end,
+})
+
+Controles.iniciar(comando)
+
+-- celular: se sair do jogo (ligação, outro app), pausa sozinho
+UserInputService.WindowFocusReleased:Connect(function()
+	if estado == "correndo" then
+		pausar()
+	end
+end)
+
+Sons.musica(function()
+	return (Regras.velocidade(math.max(c.r - mundo.desloc, 0)) - C.velInicial) / (C.velMaxima - C.velInicial)
+end, function()
+	return estado == "correndo" or estado == "aquecendo" or estado == "ilha"
+end)
+
+task.spawn(function()
+	while true do
+		pedirRanking()
+		task.wait(Config.RANKING.atualizar)
+	end
+end)
+
+RunService:BindToRenderStep("Corrida", Enum.RenderPriority.Camera.Value + 1, quadro)
+mundo:reiniciar()
+
+-- entrou no jogo: assim que o avatar chega (no máximo 6 s), já sai correndo!
+local chegou = false
+task.spawn(function()
+	buscarAvatar()
+	chegou = true
+end)
+local limiteAbertura = os.clock() + 6
+while not chegou and os.clock() < limiteAbertura do
+	task.wait(0.05)
+end
+correr()
+interface:fecharAbertura()
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">Modelos</string>
+            <string name="Source"><![CDATA[--[[
+	Modelos: todos os desenhos 3D do jogo, feitos só com código.
+
+	Cada função devolve um Model montado em volta do ponto (0,0,0).
+	Peças com nome "@algo" são pintadas com a cor "algo" da zona (Config.ZONAS).
+	A pista vai para -Z, então a câmera vê o lado +Z das coisas.
+]]
+
+local Modelos = {}
+
+local V = Vector3.new
+local CF = CFrame.new
+local ANG = CFrame.Angles
+local PI = math.pi
+local LISO = Enum.Material.SmoothPlastic
+local NEON = Enum.Material.Neon
+
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+local BRANCO = rgb(255, 255, 255)
+local PRETO = rgb(35, 32, 50)
+
+--[[ Faz uma peça. forma:
+	"bloco"
+	"bola"     -> pode ser oval
+	"cilindro" -> em pé: tamanho = (largura, altura, largura)
+	"cunha"
+]]
+local function peca(pai, forma, tamanho, onde, cor, material)
+	local p
+	if forma == "cunha" then
+		p = Instance.new("WedgePart")
+	else
+		p = Instance.new("Part")
+	end
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = material or LISO
+	if typeof(onde) == "Vector3" then
+		onde = CF(onde)
+	end
+	if forma == "cilindro" then
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = V(tamanho.Y, tamanho.X, tamanho.Z)
+		onde = onde * ANG(0, 0, PI / 2)
+	elseif forma == "bola" then
+		p.Size = tamanho
+		local malha = Instance.new("SpecialMesh")
+		malha.MeshType = Enum.MeshType.Sphere
+		malha.Parent = p
+	else
+		p.Size = tamanho
+	end
+	p.CFrame = onde
+	if typeof(cor) == "string" then
+		p.Name = "@" .. cor
+	else
+		p.Color = cor
+	end
+	p.Parent = pai
+	return p
+end
+Modelos.peca = peca
+
+local function novo(nome)
+	local m = Instance.new("Model")
+	m.Name = nome
+	m.WorldPivot = CF()
+	return m
+end
+
+local CREME = rgb(255, 246, 226)
+local CORAL = rgb(255, 98, 88)
+local AMARELO = rgb(255, 200, 60)
+local TURQUESA = rgb(28, 186, 186)
+local MADEIRA = rgb(170, 108, 72)
+local PAU = Enum.Material.Wood
+local TECIDO = Enum.Material.SmoothPlastic -- a textura Fabric deixa o branco cinza-escuro
+
+local criar = {}
+Modelos.criar = criar
+
+------------------------------------------------------------------ PRANCHA
+
+-- Prancha em pé (bico para +Y, frente para -Z). Também é usada nas costas do avatar.
+-- fazer(forma, tamanho, onde, cor, material) cria cada peça.
+function Modelos.montarPrancha(spec, fazer)
+	local brilho = if spec.brilha then NEON else LISO
+	fazer("bola", V(1.7, 5.4, 0.3), CF(), spec.cor, LISO)
+	fazer("bola", V(1.2, 1.5, 0.33), CF(0, 1.75, 0), spec.ponta, LISO)
+	fazer("bola", V(0.22, 5, 0.34), CF(), spec.faixa, brilho)
+	if spec.desenho == "lista" then
+		for i = -1, 1, 2 do
+			fazer("bola", V(1.5, 0.22, 0.34), CF(0, -0.5 + i * 0.3, 0) * ANG(0, 0, 0.35), spec.faixa, brilho)
+		end
+	elseif spec.desenho == "ondas" then
+		for i = 0, 3 do
+			fazer("bola", V(0.75, 0.3, 0.35), CF((i % 2) * 0.5 - 0.25, -1.3 + i * 0.55, 0) * ANG(0, 0, 0.5 - i % 2), spec.faixa, brilho)
+		end
+	elseif spec.desenho == "pintas" then
+		for i = 0, 6 do
+			fazer("bola", V(0.3, 0.3, 0.35), CF((i % 2) * 0.7 - 0.35, -1.7 + i * 0.45, 0), spec.faixa, brilho)
+		end
+	else -- sol
+		fazer("bola", V(1, 1, 0.35), CF(0, -0.2, 0), spec.faixa, brilho)
+		for i = 0, 5 do
+			fazer("bola", V(0.14, 0.5, 0.35), CF(0, -0.2, 0) * ANG(0, 0, i * PI / 3) * CF(0, 0.75, 0), spec.faixa, brilho)
+		end
+	end
+	-- quilhas
+	fazer("bola", V(0.12, 0.7, 0.7), CF(0, -2, 0.3), spec.ponta, LISO)
+	for lado = -1, 1, 2 do
+		fazer("bola", V(0.1, 0.5, 0.5), CF(lado * 0.45, -1.6, 0.25), spec.ponta, LISO)
+	end
+end
+
+-- prancha gigante de enfeite
+local function pranchao(m, onde, escala, cor, faixa)
+	peca(m, "bola", V(1.7, 5.4, 0.34) * escala, onde, cor)
+	peca(m, "bola", V(0.26, 5, 0.38) * escala, onde, faixa)
+	peca(m, "bola", V(1.2, 1.5, 0.37) * escala, onde * CF(0, 1.75 * escala, 0), faixa)
+end
+
+------------------------------------------------------------------ CHÃO
+
+Modelos.TRECHO = 60
+
+-- Píer de madeira pintada, com corda e lampiões
+function criar.pier()
+	local m = novo("Pier")
+	local L = Modelos.TRECHO
+	for i = 1, 3 do
+		peca(m, "bloco", V(6.8, 0.9, L), V((i - 2) * 7, -0.45, -L / 2), "faixa" .. i, Enum.Material.WoodPlanks)
+	end
+	for lado = -1, 1, 2 do
+		peca(m, "bloco", V(0.34, 0.95, L), V(lado * 3.5, -0.44, -L / 2), "linha")
+		peca(m, "bloco", V(1.6, 1.5, L), V(lado * 11.3, -0.5, -L / 2), "madeira", PAU)
+		for k = 0, 3 do
+			local z = -L * (k + 0.5) / 4
+			peca(m, "cilindro", V(0.75, 3.6, 0.75), V(lado * 11.5, 1.6, z), "madeira", PAU)
+			peca(m, "bola", V(1, 0.6, 1), V(lado * 11.5, 3.5, z), "linha")
+			-- corda frouxa entre os postes
+			for metade = -1, 1, 2 do
+				peca(m, "bloco", V(0.22, 0.22, L / 8 + 0.1), CF(lado * 11.5, 2.65, z + metade * L / 16) * ANG(metade * 0.1, 0, 0), "corda")
+			end
+		end
+		for k = 0, 1 do
+			local z = -L * (k * 2 + 0.5) / 4
+			peca(m, "cilindro", V(0.22, 3.4, 0.22), V(lado * 11.5, 5, z), "madeira")
+			peca(m, "bola", V(1.5, 1.8, 1.5), V(lado * 11.5, 6.6, z), "luz", NEON)
+			peca(m, "cilindro", V(1.2, 0.3, 1.2), V(lado * 11.5, 7.5, z), "madeira")
+			-- pilares dentro da água
+			peca(m, "cilindro", V(1.7, 11, 1.7), V(lado * 9, -6, z), "madeira", PAU)
+			peca(m, "bola", V(4.4, 0.7, 4.4), V(lado * 9, -7.6, z), "espuma")
+		end
+	end
+	-- vãos entre as tábuas: passam rápido e dão sensação de velocidade
+	for k = 0, 9 do
+		peca(m, "bloco", V(21, 0.05, 0.22), V(0, 0.02, -L * (k + 0.5) / 10), "madeira")
+	end
+	return m
+end
+
+-- Banco de areia com espuma nas beiradas
+function criar.areia()
+	local m = novo("Areia")
+	local L = Modelos.TRECHO
+	peca(m, "bloco", V(27, 9, L), V(0, -4.55, -L / 2), "areia2", Enum.Material.Sand)
+	for i = 1, 3 do
+		peca(m, "bloco", V(6.7, 0.5, L), V((i - 2) * 7, -0.25, -L / 2), "faixa" .. i, Enum.Material.Sand)
+		for k = 0, 4 do
+			-- pegadas
+			local z = -L * (k + 0.5) / 5
+			peca(m, "bola", V(0.6, 0.08, 1.2), V((i - 2) * 7 - 0.6, 0, z), "areia2")
+			peca(m, "bola", V(0.6, 0.08, 1.2), V((i - 2) * 7 + 0.6, 0, z - 4), "areia2")
+		end
+	end
+	for lado = -1, 1, 2 do
+		for k = 0, 2 do
+			local z = -L * (k + 0.5) / 3
+			peca(m, "bola", V(9, 8, 23), V(lado * (13.5 + k % 2), -4.6, z), "areia", Enum.Material.Sand)
+			peca(m, "bola", V(8, 1.2, 22), V(lado * (17.5 + k % 2 * 1.5), -7.7, z + 3), "espuma")
+		end
+		-- tochas e conchas
+		peca(m, "cilindro", V(0.5, 5.4, 0.5), CF(lado * 12.4, 2.4, -L * 0.25) * ANG(0, 0, -lado * 0.08), "madeira", PAU)
+		peca(m, "bola", V(1.3, 1.9, 1.3), V(lado * 12.6, 5.7, -L * 0.25), "luz", NEON)
+		peca(m, "bola", V(1.5, 0.8, 1.3), V(lado * 12, 0, -L * 0.6), "destaque")
+		peca(m, "bola", V(0.9, 0.6, 0.9), V(lado * 12.8, 0, -L * 0.8), "linha")
+		for i = -1, 1 do
+			peca(m, "bola", V(0.35, 2.6, 0.7), CF(lado * 13.4 + i * 0.4, 0.8, -L * 0.72) * ANG(0, 0, -i * 0.5), "folha")
+		end
+	end
+	return m
+end
+
+-- Portal de pranchas gigantes: marca a chegada em uma praia nova
+function criar.portal()
+	local m = novo("Portal")
+	for lado = -1, 1, 2 do
+		pranchao(m, CF(lado * 14.5, 11, 0) * ANG(0, 0, lado * 0.12), 5, if lado < 0 then CORAL else TURQUESA, CREME)
+		peca(m, "bola", V(9, 5, 8), V(lado * 15.5, -1.5, 0), "areia", Enum.Material.Sand)
+	end
+	for i = 0, 8 do
+		-- cordão de bandeirinhas em curva
+		local x = -12 + i * 3
+		local y = 17 + (x * x) * 0.022
+		peca(m, "bloco", V(1.9, 1.9, 0.2), CF(x, y - 0.9, 0) * ANG(0, 0, PI / 4), if i % 3 == 0 then CORAL elseif i % 3 == 1 then AMARELO else TURQUESA, TECIDO)
+		peca(m, "bloco", V(3.3, 0.35, 0.35), CF(x, y + 0.2, 0) * ANG(0, 0, x * 0.044), CREME)
+	end
+	return m
+end
+
+------------------------------------------------------------------ OBSTÁCULOS
+
+--[[ Regra do desenho: dá para saber o que fazer só de olhar a forma.
+	PULAR    -> baixo e largo, colado no chão
+	DESLIZAR -> alto, com um vão embaixo e coisas apontando para baixo
+	DESVIAR  -> parede: grande, do chão até em cima
+]]
+
+local ROXO = rgb(132, 74, 200)
+local LILAS = rgb(226, 150, 255)
+local AZUL = rgb(24, 66, 118)
+local VERMELHO = rgb(236, 52, 58)
+local VINHO = rgb(150, 24, 48)
+
+-- sombra no chão: prende o obstáculo na pista e deixa ver de longe onde ele está
+local function sombra(m, largura, fundo)
+	local s = peca(m, "cilindro", V(largura, 0.06, fundo), V(0, 0.06, 0), PRETO)
+	s.Transparency = 0.6
+end
+
+-- triângulo em pé, com a ponta para cima
+local function triangulo(m, onde, largura, altura, grossura, cor, material)
+	peca(m, "cunha", V(grossura, altura, largura / 2), onde * CF(-largura / 4, 0, 0) * ANG(0, PI / 2, 0), cor, material)
+	peca(m, "cunha", V(grossura, altura, largura / 2), onde * CF(largura / 4, 0, 0) * ANG(0, -PI / 2, 0), cor, material)
+end
+
+-- disco virado para o jogador
+local function disco(m, onde, largura, grossura, cor, material)
+	peca(m, "cilindro", V(largura, grossura, largura), onde * ANG(PI / 2, 0, 0), cor, material)
+end
+
+-- olhos bravos
+local function olhos(m, onde, separa, tamanho, corSobrancelha)
+	for lado = -1, 1, 2 do
+		peca(m, "bola", V(tamanho, tamanho * 1.15, tamanho * 0.8), onde * CF(lado * separa, 0, 0), BRANCO)
+		peca(m, "bola", V(tamanho * 0.5, tamanho * 0.62, tamanho * 0.4), onde * CF(lado * (separa - tamanho * 0.12), -tamanho * 0.08, tamanho * 0.3), PRETO)
+		peca(m, "bola", V(tamanho * 0.17, tamanho * 0.17, tamanho * 0.14), onde * CF(lado * separa, tamanho * 0.14, tamanho * 0.45), BRANCO)
+		peca(m, "bloco", V(tamanho * 1.25, tamanho * 0.32, tamanho * 0.5), onde * CF(lado * separa, tamanho * 0.58, tamanho * 0.22) * ANG(0, 0, lado * 0.42), corSobrancelha)
+	end
+end
+
+-- PULAR: castelo de areia
+function criar.castelo()
+	local m = novo("Castelo")
+	local AREIA = Enum.Material.Sand
+	local clara, media, escura = rgb(255, 214, 128), rgb(240, 180, 92), rgb(186, 116, 58)
+	sombra(m, 7, 4)
+	peca(m, "bola", V(6.6, 1, 3.6), V(0, 0.1, 0), media, AREIA)
+	peca(m, "bloco", V(4.2, 1.5, 1.7), V(0, 1, 0), clara, AREIA)
+	peca(m, "bloco", V(4.3, 0.22, 1.8), V(0, 1.62, 0), escura, AREIA)
+	for i = -1, 1, 2 do
+		peca(m, "bloco", V(0.6, 0.45, 1.7), V(i * 1.15, 1.95, 0), clara, AREIA)
+	end
+	-- porta
+	peca(m, "bloco", V(1, 0.9, 0.2), V(0, 0.75, 0.85), escura)
+	disco(m, CF(0, 1.2, 0.85), 1, 0.2, escura)
+	-- torres com telhado de bico
+	for lado = -1, 1, 2 do
+		peca(m, "cilindro", V(1.7, 2, 1.7), V(lado * 2.3, 1.1, 0.1), clara, AREIA)
+		peca(m, "cilindro", V(2, 0.3, 2), V(lado * 2.3, 2.1, 0.1), escura, AREIA)
+		triangulo(m, CF(lado * 2.3, 2.85, 0.1), 1.9, 1.2, 1.3, VERMELHO)
+		peca(m, "bloco", V(0.4, 0.6, 0.2), V(lado * 2.3, 1.3, 0.95), escura)
+	end
+	peca(m, "cilindro", V(1.5, 1.2, 1.5), V(0, 2.2, -0.2), clara, AREIA)
+	peca(m, "cilindro", V(0.14, 1.3, 0.14), V(0, 3.3, -0.2), CREME)
+	peca(m, "bloco", V(1.1, 0.6, 0.1), V(0.6, 3.6, -0.2), TURQUESA)
+	return m
+end
+
+-- PULAR: caranguejo bravo com as garras para cima
+function criar.caranguejo()
+	local m = novo("Caranguejo")
+	sombra(m, 7, 4)
+	for lado = -1, 1, 2 do
+		for i = -1, 1 do
+			-- pernas dobradas
+			peca(m, "bola", V(1.7, 0.42, 0.42), CF(lado * 2, 0.95, i * 0.8) * ANG(0, 0, lado * 0.5), VINHO)
+			peca(m, "bola", V(0.36, 1.2, 0.36), CF(lado * 2.75, 0.6, i * 0.95) * ANG(0, 0, lado * 0.25), VINHO)
+		end
+		-- braço e garra aberta
+		peca(m, "bola", V(1.3, 0.7, 0.7), CF(lado * 2, 1.6, 0.9) * ANG(0, 0, lado * 0.6), VERMELHO)
+		peca(m, "bola", V(1.5, 1.3, 1), V(lado * 2.6, 2.1, 0.9), VERMELHO)
+		peca(m, "bola", V(0.6, 1.4, 0.7), CF(lado * 3, 2.75, 0.9) * ANG(0, 0, lado * 0.25), VERMELHO)
+		peca(m, "bola", V(0.5, 1.2, 0.6), CF(lado * 2.2, 2.75, 0.9) * ANG(0, 0, -lado * 0.3), VERMELHO)
+		peca(m, "bola", V(0.3, 0.5, 0.4), V(lado * 3.05, 3.25, 0.95), CREME)
+		peca(m, "bola", V(0.28, 0.45, 0.36), V(lado * 2.1, 3.15, 0.95), CREME)
+		-- hastes dos olhos
+		peca(m, "cilindro", V(0.28, 1, 0.28), V(lado * 0.7, 2.25, 0.7), VINHO)
+	end
+	peca(m, "bola", V(4.4, 2.3, 3), V(0, 1.35, 0), VERMELHO)
+	peca(m, "bola", V(3.6, 1.2, 2.7), V(0, 0.95, 0.3), rgb(255, 176, 130))
+	for i = -1, 1 do
+		peca(m, "bola", V(0.5, 0.25, 0.5), V(i * 1.1, 2.4 - math.abs(i) * 0.2, -0.2), rgb(255, 120, 100))
+	end
+	olhos(m, CF(0, 2.8, 0.8), 0.7, 0.95, VINHO)
+	-- boca brava
+	peca(m, "bola", V(1.5, 0.5, 0.3), V(0, 1.25, 1.55), PRETO)
+	for lado = -1, 1, 2 do
+		triangulo(m, CF(lado * 0.35, 1.3, 1.7) * ANG(0, 0, PI), 0.35, 0.35, 0.1, BRANCO)
+	end
+	return m
+end
+
+-- DESLIZAR: toldo de quiosque com placa de seta para baixo
+function criar.toldo()
+	local m = novo("Toldo")
+	for lado = -1, 1, 2 do
+		peca(m, "cilindro", V(0.6, 7.6, 0.6), V(lado * 3.1, 3.8, 0), BRANCO)
+		for k = 0, 2 do
+			peca(m, "cilindro", V(0.64, 0.8, 0.64), V(lado * 3.1, 1 + k * 1.8, 0), VERMELHO)
+		end
+		peca(m, "cilindro", V(1.2, 0.5, 1.2), V(lado * 3.1, 0.25, 0), AZUL)
+	end
+	for i = -2, 2 do
+		local cor = if i % 2 == 0 then VERMELHO else BRANCO
+		-- telhado caído para a frente, aba e ponta redonda
+		peca(m, "bloco", V(1.36, 0.35, 3.8), CF(i * 1.35, 7.5, 0.1) * ANG(0.42, 0, 0), cor)
+		peca(m, "bloco", V(1.36, 1.3, 0.35), V(i * 1.35, 6.1, 1.85), cor)
+		disco(m, CF(i * 1.35, 5.45, 1.85), 1.36, 0.35, cor)
+	end
+	peca(m, "bloco", V(6.9, 0.3, 0.5), V(0, 6.8, 1.9), AMARELO)
+	-- placa
+	peca(m, "bloco", V(3.4, 2.6, 0.3), V(0, 9.4, 0.4), AMARELO)
+	peca(m, "bloco", V(3, 2.2, 0.36), V(0, 9.4, 0.42), AZUL)
+	peca(m, "bloco", V(0.6, 1, 0.3), V(0, 9.8, 0.55), AMARELO, NEON)
+	triangulo(m, CF(0, 8.95, 0.55) * ANG(0, 0, PI), 1.7, 0.95, 0.3, AMARELO, NEON)
+	return m
+end
+
+-- DESLIZAR: cabeça de tubarão com os dentes para baixo
+function criar.tubarao()
+	local m = novo("Tubarao")
+	local corpo, dorso, barriga = rgb(86, 140, 182), rgb(52, 98, 142), rgb(236, 244, 250)
+	for lado = -1, 1, 2 do
+		peca(m, "cilindro", V(0.6, 7.4, 0.6), V(lado * 3.15, 3.7, -0.6), MADEIRA, PAU)
+		peca(m, "cilindro", V(0.9, 0.5, 0.9), V(lado * 3.15, 4.4, -0.6), CREME)
+		peca(m, "bola", V(1.6, 0.8, 1.6), V(lado * 3.15, 0.2, -0.6), rgb(120, 110, 130))
+		-- nadadeiras do lado
+		triangulo(m, CF(lado * 3.1, 7.4, -0.8) * ANG(0, 0, -lado * 1.9), 1.7, 1.8, 0.3, dorso)
+	end
+	peca(m, "bola", V(6.4, 5, 4.6), V(0, 8, -0.4), corpo)
+	peca(m, "bola", V(5, 2.6, 4.2), V(0, 9.5, -0.6), dorso)
+	-- focinho por cima da boca
+	peca(m, "bola", V(4.6, 2.2, 2.6), V(0, 7.9, 1.2), corpo)
+	for lado = -1, 1, 2 do
+		peca(m, "bola", V(0.3, 0.2, 0.2), V(lado * 0.6, 8.1, 2.45), PRETO)
+	end
+	-- boca aberta
+	peca(m, "bola", V(5.6, 2.3, 3.2), V(0, 6.3, 0.5), barriga)
+	peca(m, "bola", V(4.9, 1.8, 3), V(0, 6.2, 0.9), VINHO)
+	for i = -2, 2 do
+		triangulo(m, CF(i * 0.92, 5.75 + math.abs(i) * 0.12, 2.1 - math.abs(i) * 0.22) * ANG(0, 0, PI), 0.9, 1.3, 0.25, BRANCO)
+	end
+	-- barbatana
+	triangulo(m, CF(0, 11.2, -0.8), 2.2, 2.2, 0.5, dorso)
+	olhos(m, CF(0, 8.9, 1.55), 1.75, 1, dorso)
+	return m
+end
+
+-- DESVIAR: posto de salva-vidas fechado, com placa de proibido passar
+function criar.salvaVidas()
+	local m = novo("SalvaVidas")
+	sombra(m, 7.4, 5)
+	-- base fechada em listras largas
+	for k = 0, 3 do
+		peca(m, "bloco", V(5.6 - k * 0.16, 1.3, 3.4), V(0, 0.7 + k * 1.3, 0), if k % 2 == 0 then BRANCO else VERMELHO)
+	end
+	disco(m, CF(0, 3, 1.8), 3.6, 0.3, BRANCO)
+	disco(m, CF(0, 3, 1.88), 3.2, 0.3, VERMELHO)
+	peca(m, "bloco", V(2.2, 0.65, 0.3), V(0, 3, 1.98), BRANCO)
+	-- varanda
+	peca(m, "bloco", V(6.4, 0.45, 4.4), V(0, 5.6, 0), MADEIRA, PAU)
+	peca(m, "bloco", V(6.4, 0.25, 0.25), V(0, 6.7, 2), BRANCO)
+	for i = -2, 2 do
+		peca(m, "bloco", V(0.25, 1, 0.25), V(i * 1.5, 6.2, 2), BRANCO)
+	end
+	-- cabine
+	peca(m, "bloco", V(4.6, 2.9, 3), V(0, 7.2, -0.3), AMARELO)
+	peca(m, "bloco", V(2.6, 1.3, 0.2), V(0, 7.6, 1.2), BRANCO)
+	peca(m, "bloco", V(2.2, 0.95, 0.24), V(0, 7.6, 1.24), rgb(90, 200, 230))
+	triangulo(m, CF(0, 9.55, -0.1), 6.4, 1.9, 4, VERMELHO)
+	triangulo(m, CF(0, 9.35, 1.95), 4, 1.1, 0.2, BRANCO)
+	-- boia
+	disco(m, CF(-2.3, 6.4, 2.2), 1.5, 0.35, rgb(255, 130, 50))
+	disco(m, CF(-2.3, 6.4, 2.26), 0.7, 0.35, BRANCO)
+	-- bandeira
+	peca(m, "cilindro", V(0.16, 2.2, 0.16), V(0, 11.4, 0), BRANCO)
+	peca(m, "bloco", V(1.6, 0.9, 0.12), V(0.85, 12, 0), VERMELHO)
+	return m
+end
+
+-- DESVIAR: barco a vela encalhado
+function criar.barco()
+	local m = novo("Barco")
+	sombra(m, 7.4, 4.6)
+	-- casco: mais estreito embaixo
+	peca(m, "bloco", V(3.6, 2.4, 3), V(0, 1.4, 0), AZUL)
+	for lado = -1, 1, 2 do
+		peca(m, "cunha", V(3, 2.4, 1.6), CF(lado * 2.6, 1.4, 0) * ANG(0, -lado * PI / 2, 0) * ANG(0, 0, PI), AZUL)
+	end
+	peca(m, "bloco", V(6, 0.45, 3.05), V(0, 2, 0), BRANCO)
+	peca(m, "bloco", V(7, 0.5, 3.4), V(0, 2.75, 0), MADEIRA, PAU)
+	for i = -1, 1 do
+		disco(m, CF(i * 1.2, 1.1, 1.5), 0.8, 0.2, AMARELO)
+		disco(m, CF(i * 1.2, 1.1, 1.56), 0.5, 0.2, rgb(90, 200, 230))
+	end
+	-- mastro e velas
+	peca(m, "cilindro", V(0.4, 9.4, 0.4), V(0.3, 7.4, 0), MADEIRA, PAU)
+	peca(m, "bloco", V(6, 0.3, 0.3), V(0, 3.7, 0), MADEIRA, PAU)
+	peca(m, "cunha", V(0.3, 7.4, 3.3), CF(-1.5, 7.6, 0.05) * ANG(0, PI / 2, 0), BRANCO)
+	peca(m, "cunha", V(0.3, 5.8, 2.6), CF(1.9, 6.8, 0.05) * ANG(0, -PI / 2, 0), VERMELHO)
+	disco(m, CF(-1, 6, 0.25), 1.7, 0.12, AMARELO)
+	disco(m, CF(-1, 6, 0.3), 1, 0.12, rgb(255, 130, 50))
+	peca(m, "bloco", V(1.5, 0.8, 0.12), V(1.1, 11.8, 0), AMARELO)
+	return m
+end
+
+-- DESVIAR: polvo gigante
+function criar.polvo()
+	local m = novo("Polvo")
+	sombra(m, 7.6, 5.4)
+	-- tentáculos do chão, enrolados na ponta
+	for i = -1.5, 1.5 do
+		local lado = if i < 0 then -1 else 1
+		for k = 0, 3 do
+			peca(m, "bola", V(1.7 - k * 0.22, 1.5 - k * 0.2, 1.7 - k * 0.2), V(i * (0.9 + k * 0.32), 1.5 - k * 0.32, 0.8 + k * 0.5), ROXO)
+		end
+		peca(m, "bola", V(0.75, 0.75, 0.75), V(i * 1.85 + lado * 0.15, 1.05, 2.6), LILAS)
+	end
+	-- dois braços levantados com ventosas
+	for lado = -1, 1, 2 do
+		for k = 0, 5 do
+			local x = lado * (2 + math.sin(k * 0.75) * 0.95)
+			peca(m, "bola", V(1.5 - k * 0.15, 1.7 - k * 0.1, 1.5 - k * 0.15), V(x, 2 + k * 1.2, 0.2), ROXO)
+			if k > 0 then
+				peca(m, "bola", V(0.55, 0.55, 0.4), V(x - lado * 0.1, 2 + k * 1.2, 0.95 - k * 0.07), LILAS)
+			end
+		end
+		peca(m, "bola", V(1, 0.7, 0.7), V(lado * 1.75, 8.5, 0.2), ROXO)
+	end
+	-- cabeça
+	peca(m, "bola", V(4.8, 6, 4.4), V(0, 6.2, -0.4), ROXO)
+	peca(m, "bola", V(4.2, 3, 3.8), V(0, 3.4, 0), ROXO)
+	for i = -1, 1 do
+		peca(m, "bola", V(0.9, 0.7, 0.5), V(i * 1.1, 8 - math.abs(i) * 0.35, 1.1 - math.abs(i) * 0.15), LILAS)
+	end
+	olhos(m, CF(0, 5.6, 1.6), 1.05, 1.6, rgb(84, 36, 142))
+	peca(m, "bola", V(1.7, 1, 0.5), V(0, 3.9, 1.85), PRETO)
+	for lado = -1, 1, 2 do
+		triangulo(m, CF(lado * 0.4, 4.1, 2.12) * ANG(0, 0, PI), 0.45, 0.5, 0.12, BRANCO)
+	end
+	return m
+end
+
+-- ENFEITE: guarda-sol gigante com cadeira e bola
+function criar.guardaSol()
+	local m = novo("GuardaSol")
+	peca(m, "cilindro", V(0.45, 9, 0.45), V(0, 4.5, 0), CREME, PAU)
+	for i = 0, 7 do
+		local a = i * PI / 4
+		peca(m, "bola", V(3.2, 1.1, 4.4), CF(0, 9, 0) * ANG(0, a, 0) * CF(0, -0.35, 1.7) * ANG(0.42, 0, 0), if i % 2 == 0 then CORAL else CREME, TECIDO)
+	end
+	peca(m, "bola", V(1.2, 1, 1.2), V(0, 10.1, 0), AMARELO)
+	-- cadeira de praia
+	peca(m, "bloco", V(2.4, 0.35, 2), CF(-1.3, 1.3, 0.6) * ANG(0.1, 0, 0), TURQUESA, TECIDO)
+	peca(m, "bloco", V(2.4, 2.8, 0.35), CF(-1.3, 2.5, -0.6) * ANG(-0.35, 0, 0), TURQUESA, TECIDO)
+	peca(m, "bloco", V(2.4, 0.5, 0.4), CF(-1.3, 2.7, -0.55) * ANG(-0.35, 0, 0), CREME, TECIDO)
+	for lado = -1, 1, 2 do
+		peca(m, "bloco", V(0.25, 1.5, 1.8), V(-1.3 + lado * 1.25, 0.75, 0.4), MADEIRA, PAU)
+	end
+	-- bola colorida e prancha encostada
+	peca(m, "bola", V(2, 2, 2), V(1.7, 1, 1), CREME)
+	peca(m, "bola", V(0.9, 2.05, 2.05), V(1.7, 1, 1), CORAL)
+	peca(m, "bola", V(2.05, 0.7, 2.05), V(1.7, 1, 1), AMARELO)
+	pranchao(m, CF(1.9, 3.4, -0.7) * ANG(-0.1, 0, -0.12), 1.25, AMARELO, CORAL)
+	return m
+end
+
+-- BOIA-MOLA: pise nela para o pulo gigante
+function criar.mola()
+	local m = novo("Mola")
+	for i = 0, 11 do
+		local a = i * PI / 6
+		peca(m, "bola", V(2, 1.5, 1.8), CF(math.cos(a) * 2.2, 0.75, math.sin(a) * 2.2) * ANG(0, -a, 0), if i % 4 < 2 then CORAL else CREME)
+	end
+	peca(m, "cilindro", V(3.8, 0.3, 3.8), V(0, 1, 0), rgb(120, 236, 226), NEON)
+	for i = 0, 2 do
+		for lado = -1, 1, 2 do
+			local p = peca(m, "bloco", V(1.8, 0.4, 0.3), CF(lado * 0.6, 3.6 + i * 1.1, 0) * ANG(0, 0, -lado * 0.7), AMARELO, NEON)
+			p.Transparency = 0.1 + i * 0.25
+		end
+	end
+	return m
+end
+
+------------------------------------------------------------------ COISAS PARA PEGAR
+
+-- Estrela-do-mar dourada
+function criar.estrela()
+	local m = novo("Estrela")
+	for i = 0, 4 do
+		local a = i * PI * 2 / 5
+		peca(m, "bola", V(0.72, 1.3, 0.42), ANG(0, 0, a) * CF(0, 0.55, 0), AMARELO)
+	end
+	peca(m, "bola", V(0.8, 0.8, 0.62), CF(), rgb(255, 244, 170), NEON)
+	return m
+end
+
+local function capsula(m, cor)
+	local vidro = peca(m, "bola", V(3.6, 3.6, 3.6), V(0, 0, 0), cor, Enum.Material.Glass)
+	vidro.Transparency = 0.65
+	local anel = peca(m, "cilindro", V(4.3, 0.25, 4.3), ANG(0.35, 0, 0.2), cor, NEON)
+	anel.Transparency = 0.4
+end
+
+function criar.ima()
+	local m = novo("Ima")
+	capsula(m, rgb(255, 110, 120))
+	local vermelho = rgb(240, 60, 80)
+	peca(m, "bloco", V(1.8, 0.55, 0.55), V(0, -0.6, 0), vermelho)
+	for lado = -1, 1, 2 do
+		peca(m, "bloco", V(0.55, 1.1, 0.55), V(lado * 0.63, 0, 0), vermelho)
+		peca(m, "bloco", V(0.57, 0.4, 0.57), V(lado * 0.63, 0.7, 0), BRANCO)
+	end
+	return m
+end
+
+function criar.bolha()
+	local m = novo("Bolha")
+	capsula(m, rgb(110, 210, 255))
+	peca(m, "bola", V(1.5, 1.5, 1.5), V(-0.2, -0.2, 0), rgb(170, 235, 255), NEON)
+	peca(m, "bola", V(0.7, 0.7, 0.7), V(0.8, 0.7, 0), BRANCO, NEON)
+	return m
+end
+
+function criar.dobro()
+	local m = novo("Dobro")
+	capsula(m, rgb(255, 215, 90))
+	for lado = -1, 1, 2 do
+		local centro = CF(lado * 0.55, lado * 0.35, 0)
+		peca(m, "bloco", V(1, 1, 0.4), centro, rgb(255, 200, 50), NEON)
+		peca(m, "bloco", V(1, 1, 0.4), centro * ANG(0, 0, PI / 4), rgb(255, 180, 40))
+	end
+	return m
+end
+
+
+------------------------------------------------------------------ CENÁRIO (o mar fica em y = -8)
+
+local function palmeira(m, x, z, h, inclina)
+	-- tronco curvo em 4 partes
+	local cf = CF(x, 0, z)
+	for i = 1, 4 do
+		cf = cf * ANG(0, 0, inclina * 0.12)
+		peca(m, "cilindro", V(h * (0.1 - i * 0.012), h * 0.27, h * (0.1 - i * 0.012)), cf * CF(0, h * 0.125, 0), "madeira", PAU)
+		cf = cf * CF(0, h * 0.25, 0)
+	end
+	local topo = CF(cf * V(0, 0, 0))
+	for i = 0, 6 do
+		local folha = topo * ANG(0, i * PI * 2 / 7, 0)
+		peca(m, "bola", V(h * 0.15, h * 0.06, h * 0.42), folha * ANG(0.12, 0, 0) * CF(0, h * 0.02, h * 0.18), if i % 2 == 0 then "folha" else "folha2")
+		peca(m, "bola", V(h * 0.12, h * 0.05, h * 0.34), folha * CF(0, -h * 0.05, h * 0.44) * ANG(0.7, 0, 0), if i % 2 == 0 then "folha" else "folha2")
+	end
+	for i = 0, 2 do
+		peca(m, "bola", V(h * 0.07, h * 0.07, h * 0.07), topo * CF(math.cos(i * 2.1) * h * 0.05, -h * 0.05, math.sin(i * 2.1) * h * 0.05), rgb(116, 74, 50))
+	end
+end
+
+local function ilhota(m, raio)
+	peca(m, "bola", V(raio * 2.7, 1.1, raio * 2.5), V(0, -7.7, 0), "espuma")
+	peca(m, "bola", V(raio * 2.2, 9, raio * 2), V(0, -6.5, 0), "areia", Enum.Material.Sand)
+	peca(m, "bola", V(raio * 1.4, 4, raio * 1.2), V(-raio * 0.1, -2.6, 0), "areia", Enum.Material.Sand)
+	peca(m, "bola", V(raio * 0.9, 1.6, raio * 0.8), V(raio * 0.1, -1.1, -raio * 0.1), "folha2")
+end
+
+function criar.ilhaPalmeiras()
+	local m = novo("IlhaPalmeiras")
+	ilhota(m, 17)
+	palmeira(m, -4, 0, 24, 1)
+	palmeira(m, 4, 3, 18, -1.3)
+	palmeira(m, 1, -5, 14, 0.5)
+	peca(m, "bola", V(5, 4, 4.4), V(9, -3.4, 5), "rocha", Enum.Material.Slate)
+	peca(m, "bola", V(3, 2.6, 3), V(6.5, -3, 7.5), "rocha", Enum.Material.Slate)
+	-- rede entre as palmeiras
+	for i = -2, 2 do
+		peca(m, "bola", V(1.8, 0.5, 2), V(i * 1.3 - 0.3, 2.4 + i * i * 0.35, 2), "destaque", TECIDO)
+	end
+	return m
+end
+
+function criar.farol()
+	local m = novo("Farol")
+	peca(m, "bola", V(32, 1.1, 30), V(0, -7.7, 0), "espuma")
+	peca(m, "bola", V(24, 13, 22), V(0, -6, 0), "rocha", Enum.Material.Slate)
+	peca(m, "bola", V(12, 9, 13), V(-8, -5.5, 4), "rocha", Enum.Material.Slate)
+	for i = 0, 5 do
+		local largura = 9 - i * 0.75
+		peca(m, "cilindro", V(largura, 5.2, largura), V(0, 2.4 + i * 5, 0), if i % 2 == 0 then CREME else CORAL)
+	end
+	peca(m, "cilindro", V(8, 0.8, 8), V(0, 30.2, 0), rgb(40, 60, 90))
+	peca(m, "cilindro", V(4.6, 4, 4.6), V(0, 32.4, 0), "luz", NEON)
+	peca(m, "bola", V(6.6, 5, 6.6), V(0, 34.6, 0), CORAL)
+	peca(m, "bloco", V(2.2, 3.4, 0.4), V(0, 1.8, 4.5), rgb(40, 100, 130))
+	-- facho de luz que gira
+	for lado = -1, 1, 2 do
+		local facho = peca(m, "bloco", V(1.6, 1.6, 34), CF(0, 32.4, lado * 19), "luz", NEON)
+		facho.Name = "Gira"
+		facho.Color = rgb(255, 236, 170)
+		facho.Transparency = 0.8
+	end
+	return m
+end
+
+-- Bangalôs de palha sobre a água
+function criar.bangalo()
+	local m = novo("Bangalo")
+	local palha = rgb(222, 172, 96)
+	for x = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			peca(m, "cilindro", V(1, 9, 1), V(x * 6, -5, z * 5), "madeira", PAU)
+		end
+	end
+	peca(m, "bloco", V(17, 1, 14), V(0, -0.6, 0), "madeira", Enum.Material.WoodPlanks)
+	peca(m, "bloco", V(10, 6.4, 8), V(0, 3, -1), CREME, Enum.Material.WoodPlanks)
+	peca(m, "bloco", V(2.4, 4.4, 0.3), V(-2.4, 2.2, 3.1), "destaque")
+	peca(m, "bloco", V(3, 2.2, 0.3), V(2.2, 3.4, 3.1), "luz", NEON)
+	-- telhado de palha em camadas
+	for i = 0, 3 do
+		local l = 15 - i * 3.6
+		peca(m, "bola", V(l, 3.4, l * 0.86), V(0, 7 + i * 1.7, -1), if i % 2 == 0 then palha else palha:Lerp(MADEIRA, 0.2))
+	end
+	palmeira(m, 10, -3, 16, -0.8)
+	pranchao(m, CF(6.2, 3, 4) * ANG(-0.15, 0.2, 0.1), 1.2, TURQUESA, CREME)
+	for i = -2, 2 do
+		peca(m, "bola", V(0.8, 0.9, 0.8), V(i * 3, 5.6 - (4 - i * i) * 0.12, 5.8), "luz", NEON)
+	end
+	return m
+end
+
+-- Arco de pedra no mar
+function criar.pedraArco()
+	local m = novo("PedraArco")
+	peca(m, "bola", V(46, 1.1, 24), V(0, -7.7, 0), "espuma")
+	for lado = -1, 1, 2 do
+		peca(m, "bola", V(13, 34, 13), V(lado * 13, 2, 0), "rocha", Enum.Material.Slate)
+		peca(m, "bola", V(15, 11, 15), V(lado * 14.5, -6, 2), "rocha", Enum.Material.Slate)
+	end
+	for i = -2, 2 do
+		peca(m, "bola", V(13, 9, 12), V(i * 6, 19 - i * i * 0.9, 0), "rocha", Enum.Material.Slate)
+		peca(m, "bola", V(9, 3.4, 10), V(i * 6, 22.6 - i * i * 0.9, 0), if i % 2 == 0 then "folha" else "folha2")
+	end
+	return m
+end
+
+function criar.veleiro()
+	local m = novo("Veleiro")
+	peca(m, "bola", V(28, 0.9, 13), V(0, -7.7, 0), "espuma")
+	peca(m, "bola", V(24, 8, 8), V(0, -5.6, 0), CREME)
+	peca(m, "bola", V(24.2, 1.6, 8.2), V(0, -4.8, 0), "destaque")
+	peca(m, "bola", V(21, 2, 6.4), V(0, -2.6, 0), "madeira", PAU)
+	peca(m, "cilindro", V(0.8, 32, 0.8), V(1, 12, 0), "madeira", PAU)
+	for i = 0, 8 do
+		local l = 15 - i * 1.6
+		peca(m, "bloco", V(l, 2.9, 0.4), V(1 - l / 2 - 0.5, 2 + i * 2.85, 0), if i % 3 == 1 then "destaque" else "linha", TECIDO)
+	end
+	for i = 0, 6 do
+		local l = 9 - i * 1.25
+		peca(m, "bloco", V(l, 2.9, 0.4), V(1.6 + l / 2, 1.6 + i * 2.85, 0), "luz", TECIDO)
+	end
+	return m
+end
+
+-- Golfinhos (o Mundo faz eles pularem)
+function criar.golfinho()
+	local m = novo("Golfinho")
+	local azul, barriga = rgb(70, 140, 190), rgb(214, 238, 246)
+	peca(m, "bola", V(3, 3.2, 10), V(0, 0, 0), azul)
+	peca(m, "bola", V(2.5, 2.2, 8), V(0, -0.7, -0.3), barriga)
+	peca(m, "bola", V(1.1, 0.9, 3), V(0, -0.3, -5.4), azul)
+	peca(m, "bola", V(0.5, 2.4, 2), CF(0, 2, 0.6) * ANG(0.5, 0, 0), azul)
+	peca(m, "bola", V(5.4, 0.5, 1.8), V(0, 0.2, 5.4), azul)
+	for lado = -1, 1, 2 do
+		peca(m, "bola", V(2.6, 0.4, 1.3), CF(lado * 1.9, -0.8, -1.2) * ANG(0, 0, -lado * 0.5), azul)
+		peca(m, "bola", V(0.3, 0.45, 0.45), V(lado * 1.25, 0.3, -3.5), PRETO)
+	end
+	return m
+end
+
+-- Ondas compridas que vão e vêm no mar
+function criar.ondaMar()
+	local m = novo("OndaMar")
+	for lado = -1, 1, 2 do
+		for i = 0, 2 do
+			-- cada onda é uma fileirinha de espuma, mais fina nas pontas
+			for k = -1, 1 do
+				local p = peca(m, "bola", V(15 - math.abs(k) * 4, 0.9, 2.4), CF(lado * (55 + i * 48) + k * 10, -7.9, i * 13 - 10 + math.abs(k) * 1.6) * ANG(0, -k * 0.2, 0), "espuma")
+				p.Transparency = 0.25
+			end
+		end
+	end
+	return m
+end
+
+-- Onda da largada: o jogador surfa em cima dela
+function criar.ondaLargada()
+	local m = novo("OndaLargada")
+	local claro, fundo = rgb(70, 214, 214), rgb(24, 140, 176)
+	peca(m, "bola", V(24, 9, 15), V(0, -4.4, 4), fundo)
+	peca(m, "bola", V(19, 7, 10), V(0, -3.2, 0), claro)
+	for i = -4, 4 do
+		peca(m, "bola", V(3.4, 2.2, 3.4), V(i * 2.4, -0.9 - i * i * 0.2, -3 + math.abs(i) * 0.7), CREME)
+	end
+	return m
+end
+
+------------------------------------------------------------------ PRAIA INICIAL
+
+function criar.ilhaInicial()
+	local m = novo("PraiaInicial")
+	local AREIA = Enum.Material.Sand
+	peca(m, "bola", V(150, 1.2, 128), V(0, -7.7, 14), "espuma")
+	peca(m, "bola", V(132, 15, 112), V(0, -7.6, 14), "areia", AREIA)
+	-- deque redondo com um sol desenhado
+	peca(m, "cilindro", V(34, 1, 34), V(0, -0.55, 4), "madeira", PAU)
+	peca(m, "cilindro", V(31, 1, 31), V(0, -0.5, 4), "linha", Enum.Material.WoodPlanks)
+	for i = 0, 11 do
+		peca(m, "bloco", V(1.6, 1, 4.4), CF(0, -0.47, 4) * ANG(0, i * PI / 6, 0) * CF(0, 0, 10.5), "faixa1")
+	end
+	peca(m, "cilindro", V(14, 1, 14), V(0, -0.45, 4), "faixa2")
+
+	-- placar do ranking entre duas pranchas gigantes
+	for lado = -1, 1, 2 do
+		pranchao(m, CF(lado * 18, 14, 26.6) * ANG(0, 0, lado * 0.05), 5.6, if lado < 0 then CORAL else TURQUESA, CREME)
+		peca(m, "bola", V(12, 6, 10), V(lado * 18, -0.5, 26), "areia2", AREIA)
+		-- tochas
+		peca(m, "cilindro", V(0.8, 9, 0.8), V(lado * 15.5, 4, 12), "madeira", PAU)
+		peca(m, "bola", V(2, 3, 2), V(lado * 15.5, 9.4, 12), "luz", NEON)
+	end
+	peca(m, "bloco", V(29.6, 18.6, 1), V(0, 14.5, 27.2), MADEIRA, Enum.Material.WoodPlanks)
+	local placa = peca(m, "bloco", V(27.6, 16.6, 0.6), V(0, 14.5, 26.6), rgb(16, 58, 96))
+	placa.Name = "Placa"
+	for lado = -1, 1, 2 do
+		peca(m, "cilindro", V(1.3, 7, 1.3), V(lado * 11, 2.5, 27.2), "madeira", PAU)
+	end
+
+	palmeira(m, -30, 10, 30, 1)
+	palmeira(m, 31, 14, 27, -1.1)
+	palmeira(m, -36, 28, 22, -0.6)
+	palmeira(m, 38, 34, 24, 0.7)
+	palmeira(m, -20, 46, 26, 0.8)
+	palmeira(m, 20, 48, 22, -0.8)
+
+	-- barraca de sucos
+	peca(m, "bloco", V(9, 3.6, 4), V(-27, 1.8, -4), "faixa3", Enum.Material.WoodPlanks)
+	peca(m, "bloco", V(10, 0.5, 5), V(-27, 3.8, -4), CREME, PAU)
+	for i = -3, 3 do
+		peca(m, "bloco", V(1.6, 0.35, 7), CF(-27 + i * 1.6, 9, -4) * ANG(0.2, 0, 0), if i % 2 == 0 then CORAL else CREME, TECIDO)
+	end
+	for lado = -1, 1, 2 do
+		peca(m, "cilindro", V(0.5, 9, 0.5), V(-27 + lado * 5, 4.5, -4), "madeira", PAU)
+		peca(m, "bola", V(1.5, 1.5, 1.5), V(-27 + lado * 2.6, 4.8, -4), if lado < 0 then AMARELO else rgb(255, 140, 50))
+	end
+	-- guarda-sol e toalhas
+	local sol = criar.guardaSol()
+	for _, p in ipairs(sol:GetChildren()) do
+		p.CFrame = CF(26, 0, -3) * p.CFrame
+		p.Parent = m
+	end
+	sol:Destroy()
+	peca(m, "bloco", V(4, 0.2, 8), CF(27, 0.1, -12) * ANG(0, 0.4, 0), TURQUESA, TECIDO)
+	peca(m, "bloco", V(4.05, 0.22, 1.4), CF(27, 0.1, -12) * ANG(0, 0.4, 0), CREME, TECIDO)
+	return m
+end
+
+return Modelos
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="27">
+          <Properties>
+            <string name="Name">Mundo</string>
+            <string name="Source"><![CDATA[--[[
+	Mundo: coloca e recicla tudo o que aparece na corrida (ponte, obstáculos, estrelas,
+	cenário) e pinta o céu de cada zona.
+
+	Os modelos que ficam para trás voltam para um "estoque" e são usados de novo,
+	assim o celular não precisa criar peças o tempo todo.
+
+	Medidas: r = distância ao longo da pista (studs). A pista segue para -Z.
+	De tempos em tempos tudo volta para perto do zero (senão a imagem treme muito longe).
+]]
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Modelos = require(script.Parent.Modelos)
+
+local V = Vector3.new
+local CF = CFrame.new
+local ANG = CFrame.Angles
+
+local VISTA = 540 -- até onde se enxerga
+local TRECHO = Modelos.TRECHO
+local VOLTAR = 2000 -- a cada tantos studs traz tudo para perto do zero
+
+local Mundo = {}
+Mundo.__index = Mundo
+
+function Mundo.novo()
+	local self = setmetatable({}, Mundo)
+	self.pasta = Instance.new("Folder")
+	self.pasta.Name = "Mundo"
+	self.pasta.Parent = workspace
+	self.estoque = {}
+	self.itens = {}
+	self.fileiras = {}
+	self.estrelas = {}
+	self.poderes = {}
+	self.base = 0
+	self.desloc = 0
+	self.zona = 0
+	self.tweens = {}
+	self.giro = 0
+	self:criarCeu()
+	return self
+end
+
+------------------------------------------------------------------ céu e luz
+
+local function filho(pai, classe)
+	local item = pai:FindFirstChildOfClass(classe)
+	if not item then
+		item = Instance.new(classe)
+		item.Parent = pai
+	end
+	return item
+end
+
+local NIVEL_MAR = -8
+local TERRENO = workspace:FindFirstChildOfClass("Terrain")
+
+function Mundo:criarCeu()
+	self.ar = filho(Lighting, "Atmosphere")
+	self.ar.Glare = 0.2
+	self.cor = filho(Lighting, "ColorCorrectionEffect")
+	self.cor.Saturation = 0.16
+	self.cor.Contrast = 0.08
+	local brilho = filho(Lighting, "BloomEffect")
+	brilho.Intensity = 0.5
+	brilho.Size = 24
+	brilho.Threshold = 1.3
+	-- o sol do jogo é o nosso, grande e desenhado (criarSol)
+	local ceu = filho(Lighting, "Sky")
+	ceu.StarCount = 4000
+	ceu.SunAngularSize = 0
+	ceu.MoonAngularSize = 0
+	Lighting.GlobalShadows = false
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.5
+	if TERRENO then
+		self.nuvens = filho(TERRENO, "Clouds")
+		self.nuvens.Cover = 0.5
+		self.nuvens.Density = 0.35
+	end
+	self:criarMar()
+	self:criarSol()
+end
+
+-- Água de verdade perto da pista e um plano da mesma cor embaixo, que vai até o horizonte
+function Mundo:criarMar()
+	self.fundo = Modelos.peca(self.pasta, "bloco", V(2048, 1, 2048), CF(0, NIVEL_MAR - 1.5, 0), Color3.new(0, 0.5, 0.6))
+	self.fundo.Name = "Mar"
+	self.fundo.Reflectance = 0.12
+	if not TERRENO then
+		return
+	end
+	TERRENO.WaterWaveSize = 0.14
+	TERRENO.WaterWaveSpeed = 12
+	TERRENO.WaterReflectance = 0.6
+	TERRENO.WaterTransparency = 0.35
+	-- se não der para criar água, o plano continua servindo de mar
+	local ok, erro = pcall(function()
+		for i = 0, 6 do
+			TERRENO:FillBlock(CF(0, NIVEL_MAR - 4, 256 - i * 512), V(1024, 8, 512), Enum.Material.Water)
+		end
+	end)
+	if not ok then
+		warn("[Mundo] Mar sem ondas:", erro)
+	end
+end
+
+-- Sol gigante no horizonte, com listras: a marca do Surf Run
+function Mundo:criarSol()
+	self.solPecas = {}
+	self.solLugares = {}
+	local R = 80 -- perto o bastante para aparecer também em aparelho fraco
+	for i = 0, 25 do
+		-- fatias de um círculo; perto do mar elas ficam finas e separadas
+		local y = if i < 5 then 4 + i * 12.8 else 68 + (i - 5) * 4
+		local dy = y + (if i < 5 then 5 else 2) - R * 0.9
+		local largura = 2 * math.sqrt(math.max(R * R - dy * dy, 30))
+		local altura = if i < 5 then 5.4 + i * 1.5 else 4.1
+		local p = Modelos.peca(self.pasta, "bloco", V(largura, altura, 2), CF(), Color3.new(1, 1, 1), Enum.Material.Neon)
+		p.Name = "Sol"
+		table.insert(self.solPecas, p)
+		table.insert(self.solLugares, V(0, y + altura / 2, 0))
+	end
+end
+
+function Mundo:mudarZona(indice, naHora)
+	if self.zona == indice then
+		return
+	end
+	self.zona = indice
+	-- para as mudanças de cor que ainda estavam acontecendo
+	for _, tween in ipairs(self.tweens) do
+		tween:Cancel()
+	end
+	table.clear(self.tweens)
+	local function mudar(alvo, info, props)
+		local tween = TweenService:Create(alvo, info, props)
+		table.insert(self.tweens, tween)
+		tween:Play()
+	end
+	local z = Config.ZONAS[indice]
+	local info = TweenInfo.new(2.5)
+	for _, p in ipairs(self.solPecas) do
+		if naHora then
+			p.Color = z.cores.sol
+		else
+			mudar(p, info, { Color = z.cores.sol })
+		end
+	end
+	if naHora then
+		self.fundo.Color = z.cores.mar
+		if TERRENO then
+			TERRENO.WaterColor = z.cores.mar
+		end
+	else
+		mudar(self.fundo, info, { Color = z.cores.mar })
+		if TERRENO then
+			mudar(TERRENO, info, { WaterColor = z.cores.mar })
+		end
+	end
+	local luz = { Ambient = z.ambiente, OutdoorAmbient = z.ambiente, Brightness = z.brilho }
+	local ar = { Density = z.densidade, Haze = z.nevoa, Color = z.ar, Decay = z.poente }
+	if naHora then
+		Lighting.ClockTime = z.hora
+		for k, v in pairs(luz) do
+			Lighting[k] = v
+		end
+		for k, v in pairs(ar) do
+			self.ar[k] = v
+		end
+		self.cor.TintColor = z.tom
+		self.cor.Brightness = 0
+		if self.nuvens then
+			self.nuvens.Color = z.cores.nuvem
+		end
+		return
+	end
+	mudar(Lighting, info, luz)
+	mudar(self.ar, info, ar)
+	if self.nuvens then
+		mudar(self.nuvens, info, { Color = z.cores.nuvem })
+	end
+	-- um clarão suave esconde a troca de horário do céu
+	mudar(self.cor, TweenInfo.new(0.5), { Brightness = 0.28 })
+	task.delay(0.5, function()
+		if self.zona == indice then
+			Lighting.ClockTime = z.hora
+			mudar(self.cor, TweenInfo.new(1.2), { Brightness = 0, TintColor = z.tom })
+		end
+	end)
+end
+
+function Mundo:zonaEm(r)
+	local studs = Config.METROS_POR_ZONA * Config.STUDS_POR_METRO
+	return math.floor(math.max(r - self.desloc, 0) / studs) % #Config.ZONAS + 1
+end
+
+------------------------------------------------------------------ estoque
+
+function Mundo:z(r)
+	return -(r - self.base)
+end
+
+local function pintar(item, zona)
+	if item.zona == zona then
+		return
+	end
+	item.zona = zona
+	local cores = Config.ZONAS[zona].cores
+	for _, par in ipairs(item.pintaveis) do
+		par[1].Color = cores[par[2]]
+	end
+end
+
+function Mundo:pegar(tipo, zona)
+	local lista = self.estoque[tipo]
+	local item = nil
+	if lista and #lista > 0 then
+		item = table.remove(lista)
+	else
+		local modelo = Modelos.criar[tipo]()
+		item = { tipo = tipo, modelo = modelo, pintaveis = {}, giram = {}, pecas = {}, posicoes = {}, zona = 0 }
+		for _, p in ipairs(modelo:GetDescendants()) do
+			if p:IsA("BasePart") then
+				table.insert(item.pecas, p)
+				table.insert(item.posicoes, p.CFrame)
+				if string.sub(p.Name, 1, 1) == "@" then
+					table.insert(item.pintaveis, { p, string.sub(p.Name, 2) })
+				elseif p.Name == "Gira" then
+					table.insert(item.giram, { p, p.CFrame })
+				end
+			end
+		end
+	end
+	pintar(item, zona)
+	return item
+end
+
+function Mundo:guardar(item)
+	item.modelo.Parent = nil
+	local lista = self.estoque[item.tipo]
+	if not lista then
+		lista = {}
+		self.estoque[item.tipo] = lista
+	end
+	table.insert(lista, item)
+end
+
+function Mundo:posicionar(item)
+	item.modelo:PivotTo(CF(item.x, item.y, self:z(item.r)) * item.rot)
+end
+
+-- folga = tamanho do modelo para a frente (só some quando passou inteiro)
+function Mundo:colocar(tipo, r, x, y, rot, folga)
+	local item = self:pegar(tipo, self:zonaEm(r))
+	item.r, item.x, item.y, item.rot, item.folga = r, x, y, rot or CF(), folga or 0
+	self:posicionar(item)
+	item.modelo.Parent = self.pasta
+	table.insert(self.itens, item)
+	return item
+end
+
+------------------------------------------------------------------ começo de corrida
+
+function Mundo:reiniciar()
+	for _, item in ipairs(self.itens) do
+		self:guardar(item)
+	end
+	for _, estrela in ipairs(self.estrelas) do
+		self:guardar(estrela.item)
+	end
+	for _, poder in ipairs(self.poderes) do
+		self:guardar(poder.item)
+	end
+	table.clear(self.itens)
+	table.clear(self.estrelas)
+	table.clear(self.poderes)
+	table.clear(self.fileiras)
+	self.base = 0
+	self.desloc = 0
+	self.proximoTrecho = 10
+	self.proximoCenario = 70
+	self.proximaOnda = -60
+	self.proximoPortal = nil
+	self.lado = 1
+	self:mudarZona(1, true)
+	self.ilha = self:colocar("ilhaInicial", 0, 0, 0, CF(), 90)
+	self:atualizar(0, 0, true)
+end
+
+function Mundo:placa()
+	return self.ilha.modelo:FindFirstChild("Placa")
+end
+
+local CENARIO = { "ilhaPalmeiras", "veleiro", "bangalo", "golfinho", "pedraArco", "ilhaPalmeiras", "farol", "golfinho" }
+
+-- O servidor liberou a pista: a contagem dos metros começa em r
+function Mundo:comecarContagem(r)
+	self.desloc = r
+	self.proximoPortal = r + Config.METROS_POR_ZONA * Config.STUDS_POR_METRO
+end
+
+function Mundo:atualizar(r, dt, tudo)
+	-- volta tudo para perto do zero
+	if r - self.base > VOLTAR then
+		self.base += VOLTAR
+		for _, item in ipairs(self.itens) do
+			self:posicionar(item)
+		end
+		for _, poder in ipairs(self.poderes) do
+			poder.pos += V(0, 0, VOLTAR)
+		end
+		for _, estrela in ipairs(self.estrelas) do
+			estrela.pos += V(0, 0, VOLTAR)
+			self:moverEstrela(estrela)
+		end
+	end
+
+	-- novas partes lá na frente (no máximo uma de cada por quadro, para não travar)
+	while self.proximoTrecho < r + VISTA do
+		local chao = Config.ZONAS[self:zonaEm(self.proximoTrecho)].chao
+		self:colocar(chao, self.proximoTrecho, 0, 0, CF(), TRECHO)
+		self.proximoTrecho += TRECHO
+		if not tudo then
+			break
+		end
+	end
+	while self.proximoCenario < r + VISTA do
+		local tipo = CENARIO[math.random(1, #CENARIO)]
+		local x = self.lado * math.random(58, 120)
+		self:colocar(tipo, self.proximoCenario, x, 0, ANG(0, -self.lado * math.random() * 0.6, 0), 25)
+		self.lado = -self.lado
+		self.proximoCenario += math.random(34, 52)
+		if not tudo then
+			break
+		end
+	end
+	while self.proximaOnda < r + VISTA do
+		self:colocar("ondaMar", self.proximaOnda, math.random(-14, 14), 0, CF(), 10)
+		self.proximaOnda += 80
+		if not tudo then
+			break
+		end
+	end
+	-- portal de pranchas na entrada de cada praia nova
+	if self.proximoPortal and self.proximoPortal < r + VISTA then
+		self:colocar("portal", self.proximoPortal, 0, 0, CF(), 5)
+		self.proximoPortal += Config.METROS_POR_ZONA * Config.STUDS_POR_METRO
+	end
+
+	-- o que ficou para trás volta para o estoque
+	for i = #self.itens, 1, -1 do
+		local item = self.itens[i]
+		if item.r + item.folga < r - 45 then
+			self:guardar(item)
+			self.itens[i] = self.itens[#self.itens]
+			self.itens[#self.itens] = nil
+		end
+	end
+	while self.fileiras[1] and self.fileiras[1].r < r - 20 do
+		table.remove(self.fileiras, 1)
+	end
+
+	self.giro += dt
+	-- o mar e o sol acompanham o corredor
+	local z = self:z(r)
+	self.fundo.CFrame = CF(0, NIVEL_MAR - 1.5, z - 700)
+	for i, p in ipairs(self.solPecas) do
+		p.CFrame = CF(self.solLugares[i] + V(0, NIVEL_MAR, z - 560))
+	end
+	-- golfinhos pulam, veleiros balançam e as ondas vão e vêm
+	for _, item in ipairs(self.itens) do
+		if item.r - r < 330 then
+			local t = self.giro + item.r
+			local cf = nil
+			if item.tipo == "golfinho" then
+				local a = t * 1.5 % (math.pi * 2)
+				cf = CF(item.x * 0.6, NIVEL_MAR - 5 + math.sin(a) * 15, self:z(item.r) + math.cos(a) * 16) * ANG(math.cos(a) * 1.1, 0, 0)
+			elseif item.tipo == "veleiro" then
+				cf = CF(item.x, math.sin(t) * 0.5, self:z(item.r)) * item.rot * ANG(0, 0, math.sin(t * 0.8) * 0.05)
+			elseif item.tipo == "ondaMar" then
+				cf = CF(item.x + math.sin(t * 0.5) * 6, math.sin(t * 0.9) * 0.35, self:z(item.r) + (t * 5) % 40)
+			end
+			if cf then
+				item.modelo:PivotTo(cf)
+			end
+		end
+	end
+	-- luz do farol girando
+	for _, item in ipairs(self.itens) do
+		if #item.giram > 0 and item.r - r < 260 then
+			local centro = CF(item.x, item.y, self:z(item.r)) * item.rot
+			for _, par in ipairs(item.giram) do
+				par[1].CFrame = centro * ANG(0, self.giro * 0.8, 0) * par[2]
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------ fileiras (vindas da Pista)
+
+local function xDaFaixa(faixa)
+	return (faixa - 2) * Config.CORRIDA.larguraFaixa
+end
+Mundo.xDaFaixa = xDaFaixa
+
+function Mundo:moverEstrela(estrela)
+	local item = estrela.item
+	local cf = CF(estrela.pos) * ANG(0, self.giro * 3 + estrela.fase, 0)
+	for i, p in ipairs(item.pecas) do
+		p.CFrame = cf * item.posicoes[i]
+	end
+end
+
+function Mundo:fileira(dados)
+	local r = dados.d + self.desloc
+	local fileira = { r = r, celulas = dados.celulas, itens = {}, mola = dados.mola, dica = dados.dica }
+	for faixa = 1, 3 do
+		if dados.variantes[faixa] ~= "" then
+			fileira.itens[faixa] = self:colocar(dados.variantes[faixa], r, xDaFaixa(faixa), 0)
+		end
+	end
+	if dados.mola then
+		self:colocar("mola", r, xDaFaixa(dados.mola), 0)
+	end
+	for _, e in ipairs(dados.estrelas) do
+		local re = e.d + self.desloc
+		local estrela = { item = self:pegar("estrela", 1), r = re, pos = V(xDaFaixa(e.faixa), e.y, self:z(re)), fase = re * 0.06, puxada = false }
+		self:moverEstrela(estrela)
+		estrela.item.modelo.Parent = self.pasta
+		table.insert(self.estrelas, estrela)
+	end
+	if dados.poder then
+		local rp = dados.poder.d + self.desloc
+		local poder = { item = self:pegar(dados.poder.tipo, 1), tipo = dados.poder.tipo, r = rp, pos = V(xDaFaixa(dados.poder.faixa), dados.poder.y, self:z(rp)) }
+		poder.item.modelo:PivotTo(CF(poder.pos))
+		poder.item.modelo.Parent = self.pasta
+		table.insert(self.poderes, poder)
+	end
+	table.insert(self.fileiras, fileira)
+end
+
+-- Tira o obstáculo da pista (bolha ou vida extra usada)
+function Mundo:quebrar(fileira, faixa)
+	local item = fileira.itens[faixa]
+	fileira.celulas[faixa] = ""
+	fileira.itens[faixa] = nil
+	if item then
+		for i, outro in ipairs(self.itens) do
+			if outro == item then
+				table.remove(self.itens, i)
+				break
+			end
+		end
+		self:guardar(item)
+	end
+end
+
+-- Move e recolhe estrelas e poderes. Devolve quantas estrelas e quais poderes foram pegos.
+function Mundo:recolher(r, centro, dt, ima)
+	local pegas = 0
+	local pegou = {}
+	for i = #self.estrelas, 1, -1 do
+		local e = self.estrelas[i]
+		local falta = e.r - r
+		local tirar = falta < -25
+		if falta < 45 and ima and falta > -4 then
+			e.puxada = true
+		end
+		if e.puxada then
+			e.pos = e.pos:Lerp(centro, 1 - math.exp(-14 * dt))
+		end
+		if falta < 6 or e.puxada then
+			local dif = e.pos - centro
+			if math.abs(dif.X) < 3.2 and math.abs(dif.Y) < 4.2 and math.abs(dif.Z) < 3.2 then
+				pegas += 1
+				tirar = true
+			end
+		end
+		if tirar then
+			self:guardar(e.item)
+			self.estrelas[i] = self.estrelas[#self.estrelas]
+			self.estrelas[#self.estrelas] = nil
+		elseif falta < 230 or e.puxada then
+			self:moverEstrela(e)
+		end
+	end
+	for i = #self.poderes, 1, -1 do
+		local p = self.poderes[i]
+		local dif = p.pos - centro
+		if math.abs(dif.X) < 3.6 and math.abs(dif.Y) < 5 and math.abs(dif.Z) < 3.5 then
+			table.insert(pegou, p.tipo)
+			self:guardar(p.item)
+			table.remove(self.poderes, i)
+		elseif p.r - r < -25 then
+			self:guardar(p.item)
+			table.remove(self.poderes, i)
+		else
+			p.item.modelo:PivotTo(CF(p.pos + V(0, math.sin(self.giro * 3) * 0.4, 0)) * ANG(0, self.giro * 2, 0))
+		end
+	end
+	return pegas, pegou
+end
+
+return Mundo
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="28">
+          <Properties>
+            <string name="Name">Sons</string>
+            <string name="Source"><![CDATA[--[[
+	Sons: efeitos e a musiquinha do jogo.
+
+	Usa só sons que já vêm dentro do Roblox. A música é ORIGINAL: um bipe curtinho
+	tocado em várias alturas, seguindo as notas da tabela MELODIA.
+]]
+
+local SoundService = game:GetService("SoundService")
+
+local Sons = { ligado = true }
+
+local pasta = Instance.new("Folder")
+pasta.Name = "SonsCorrida"
+pasta.Parent = SoundService
+
+local function som(arquivo, volume, velocidade)
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxasset://sounds/" .. arquivo
+	s.Volume = volume
+	s.PlaybackSpeed = velocidade or 1
+	s.Parent = pasta
+	return s
+end
+
+local efeitos = {
+	pulo = som("action_jump.mp3", 0.35, 1.25),
+	pouso = som("action_jump_land.mp3", 0.3, 1.2),
+	desliza = som("action_falling.ogg", 0.25, 1.8),
+	bate = som("impact_explosion_03.mp3", 0.45, 1.5),
+	estoura = som("impact_water.mp3", 0.4, 1.5),
+	mola = som("action_jump.mp3", 0.6, 0.8),
+}
+-- vários iguais para as estrelas não cortarem o som umas das outras
+local bipes = {}
+for i = 1, 8 do
+	bipes[i] = som("volume_slider.ogg", 0.3)
+end
+local vez = 0
+
+-- nota em semitons (0 = normal, 12 = uma oitava acima)
+local function bipe(nota, volume)
+	if not Sons.ligado then
+		return
+	end
+	vez = vez % #bipes + 1
+	local s = bipes[vez]
+	s.PlaybackSpeed = 2 ^ (nota / 12)
+	s.Volume = volume
+	s:Play()
+end
+
+local ESCALA = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 }
+local seguidas = 0
+local ultima = 0
+
+-- estrelas seguidas sobem a escala
+function Sons.estrela()
+	local agora = os.clock()
+	seguidas = if agora - ultima < 0.8 then math.min(seguidas + 1, #ESCALA) else 1
+	ultima = agora
+	bipe(ESCALA[seguidas], 0.4)
+end
+
+function Sons.acorde(notas)
+	task.spawn(function()
+		for _, nota in ipairs(notas) do
+			bipe(nota, 0.5)
+			task.wait(0.09)
+		end
+	end)
+end
+
+function Sons.tocar(nome)
+	if Sons.ligado and efeitos[nome] then
+		efeitos[nome].TimePosition = 0
+		efeitos[nome]:Play()
+	end
+	if nome == "desliza" then
+		-- o arquivo é comprido: corta depois do escorregão
+		task.delay(0.5, function()
+			efeitos.desliza:Stop()
+		end)
+	end
+end
+
+function Sons.alternar()
+	Sons.ligado = not Sons.ligado
+	return Sons.ligado
+end
+
+-- -99 = pausa
+local MELODIA = {
+	0, 4, 7, 4, 9, 7, 4, -99, 2, 4, 7, 9, 7, 4, 2, -99,
+	0, 4, 7, 12, 9, 7, 9, -99, 7, 4, 2, 4, 0, -99, 0, -99,
+	9, 12, 14, 12, 9, 7, 9, -99, 7, 9, 12, 9, 7, 4, 7, -99,
+	4, 7, 9, 7, 4, 2, 0, -99, 2, 4, 2, 0, -3, 0, 0, -99,
+}
+
+-- velocidade() devolve de 0 a 1; tocando() diz se é hora de ter música
+function Sons.musica(velocidade, tocando)
+	task.spawn(function()
+		local i = 0
+		while true do
+			i = i % #MELODIA + 1
+			if tocando() then
+				if MELODIA[i] ~= -99 then
+					bipe(MELODIA[i] - 5, 0.13)
+				end
+				if i % 4 == 1 then
+					bipe(MELODIA[i - i % 16 + 1] - 17, 0.16)
+				end
+			end
+			task.wait(0.21 - 0.05 * velocidade())
+		end
+	end)
+end
+
+return Sons
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

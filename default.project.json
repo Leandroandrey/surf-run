@@ -1,0 +1,28 @@
+{
+  "name": "SurfRun",
+  "servePort": 34890,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "Corrida": { "$className": "RemoteFunction" },
+        "Progresso": { "$className": "RemoteEvent" },
+        "Loja": { "$className": "RemoteFunction" },
+        "Ranking": { "$className": "RemoteFunction" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    }
+  }
+}
