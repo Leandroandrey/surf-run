@@ -63,3 +63,11 @@ Teste rápido sem abrir o Studio (precisa do Node): `node testes/simular.js`
 Para ver as quatro praias no Studio sem morrer: `node testes/copia-de-teste.js PASTA` monta uma cópia de teste numa pasta fora do projeto. Nunca publique essa cópia.
 
 Prévia das cenas em imagem: `node testes/foto.js previas` (mostra formas e cores, sem a água e a luz do Roblox).
+
+## Publicação no Roblox (22/12/2026)
+
+- Experiência nova **Surf Run - Corrida na Praia**: experiência `10792934203`, lugar `87093672799831`
+  (https://www.roblox.com/games/87093672799831). Não tem relação com o lugar do Guardiões da Floresta.
+- Acesso privado: falta o dono responder à classificação de idade para abrir ao público.
+- No ar: ícone, capa principal, descrição e gênero "Obby e plataforma / Corredor".
+- Falta: capa da noite (`divulgacao/capa-noite.jpg`) e testar no jogo publicado o salvamento, o ranking, os sons e um celular de verdade.
