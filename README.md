@@ -68,6 +68,6 @@ Prévia das cenas em imagem: `node testes/foto.js previas` (mostra formas e core
 
 - Experiência nova **Surf Run - Corrida na Praia**: experiência `10792934203`, lugar `87093672799831`
   (https://www.roblox.com/games/87093672799831). Não tem relação com o lugar do Guardiões da Floresta.
-- Acesso privado: falta o dono responder à classificação de idade para abrir ao público.
+- Aberto ao público desde 22/12/2026, só para maiores de 16 anos. Para menores de 16, o Roblox pede: verificação em duas etapas, questionário de classificação, 100 jogadores engajados e taxa reembolsável de 1.000 Robux.
 - No ar: ícone, capa principal, descrição e gênero "Obby e plataforma / Corredor".
 - Falta: capa da noite (`divulgacao/capa-noite.jpg`) e testar no jogo publicado o salvamento, o ranking, os sons e um celular de verdade.
