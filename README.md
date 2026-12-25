@@ -1,10 +1,10 @@
-# 🏄 Surf Run
+![Surf Run](divulgacao/capa-principal.jpg)
 
-Corrida infinita original para Roblox: 3 pistas sobre o mar, em píeres e bancos de areia.
-Quem corre é o **avatar do próprio jogador**, com uma prancha nas costas.
-Entrou, já está correndo. Bateu, um toque e corre de novo.
+# Surf Run
 
-Este jogo é **separado** do Guardiões da Floresta.
+Corrida infinita na praia, feita em Luau para o Roblox. Quem corre é o avatar do próprio jogador, com uma prancha nas costas. Entrou, já está correndo.
+
+**[Jogar no Roblox](https://www.roblox.com/games/87093672799831)** (por enquanto, para maiores de 16 anos)
 
 ## Como joga
 
@@ -13,70 +13,34 @@ Este jogo é **separado** do Guardiões da Floresta.
 | Trocar de pista | dedo para os lados | ← → ou A D |
 | Pular | dedo para cima | ↑, W ou Espaço |
 | Deslizar | dedo para baixo | ↓ ou S |
-| Correr de novo | botão verde | botão verde, Espaço ou Enter |
 
-- **Pule** castelos de areia e caixas de coco. **Deslize** por baixo de toldos e bandeirolas. **Desvie** de barcos, guarda-sóis e torres de salva-vidas. A boia listrada dá um pulo gigante.
-- A cada 400 m a praia muda: fim de tarde, lagoa, noite e amanhecer.
-- As **estrelinhas ⭐** são as moedas: compram vida extra, Largada na Onda, poderes mais longos e 5 pranchas.
-- Nada custa Robux nesta versão.
+Pule os castelos de areia, deslize por baixo dos toldos e desvie do polvo e dos barcos. As estrelinhas compram melhorias e pranchas, e nada custa Robux.
 
-## Só quero ver o jogo rapidinho
+A praia muda conforme você avança: fim de tarde, lagoa, noite e amanhecer.
 
-Dê dois cliques em `SurfRun.rbxlx` (abre no Studio) e aperte **Play** (F5). Não precisa do Rojo e não mexe em nenhum jogo publicado.
+![As quatro praias](previas/praias.png)
 
-## Primeira vez: criar o jogo no Roblox Studio
+## Como funciona por dentro
 
-⚠️ **Nunca conecte este projeto com o Guardiões da Floresta aberto.** Os arquivos entrariam no jogo errado.
+**A mesma pista nos dois lados.** O servidor sorteia só um número. Com ele, o aparelho do jogador desenha a pista e o servidor refaz a mesma pista para saber quantas estrelas existiam no caminho.
 
-1. **Feche** o Guardiões da Floresta no Studio.
-2. No Studio, clique em **Novo** e escolha **Baseplate**. Abre um lugar vazio.
-3. No PowerShell, dentro da pasta `corrida`, rode o comando abaixo e deixe a janela aberta:
+**Recorde conferido no servidor.** O aparelho informa a distância e as estrelas, e o servidor confere se aquilo cabe no tempo de corrida. O que não cabe é recusado e não entra no ranking.
 
-   ```powershell
-   & "$env:LOCALAPPDATA\Programs\Rojo\rojo.exe" serve
-   ```
+**Sempre tem saída.** O sorteio dos obstáculos guarda um caminho livre, que muda no máximo uma pista por fileira.
 
-4. No Studio, aba **Plugins → Rojo**. Troque a porta para **34890** e clique em **Connect**.
-5. Confira se aparece o nome **SurfRun** e clique em **Accept**. Se aparecer outro nome, cancele.
-6. Aperte **Play** (F5). Você já sai correndo.
+**Teste sem abrir o Roblox.** Os scripts em `testes/` simulam o jogo no Node: um robô corre, compra pranchas e tenta trapacear.
 
-Se algo der errado, abra a janela **Saída** e copie as linhas vermelhas.
+## Rodar
 
-## Para salvar o progresso e ter ranking
+Abra `SurfRun.rbxlx` no Roblox Studio e aperte F5. Para editar com sincronia, use o [Rojo](https://rojo.space) com o `default.project.json`.
 
-O Roblox só salva em jogos publicados. Antes disso aparece "Modo teste: o progresso não está sendo salvo", e isso é normal.
+```bash
+node testes/simular.js        # testes
+node testes/foto.js previas   # imagens das cenas
+```
 
-1. **Arquivo → Publicar no Roblox como… → Criar nova experiência**. Não escolha o Guardiões da Floresta. O jogo começa privado.
-2. Para testar o salvamento no Studio: **Configurações do jogo → Segurança → Permitir acesso do Studio às APIs**.
-
-O Studio usa um salvamento separado, então os testes não entram no ranking de verdade.
-
-## Onde mudar as coisas
-
-- `src/shared/Config.luau`: velocidade, preços, pranchas e cores das praias.
-- `src/shared/Pista.luau`: sorteio dos obstáculos.
-- `src/client/Modelos.luau`: desenhos 3D.
-- `src/server/`: salvamento, ranking e conferência das corridas.
-
-Teste rápido sem abrir o Studio (precisa do Node): `node testes/simular.js`
-
-Para ver as quatro praias no Studio sem morrer: `node testes/copia-de-teste.js PASTA` monta uma cópia de teste numa pasta fora do projeto. Nunca publique essa cópia.
-
-Prévia das cenas em imagem: `node testes/foto.js previas` (mostra formas e cores, sem a água e a luz do Roblox).
-
-## Publicação no Roblox (22/12/2026)
-
-- Experiência nova **Surf Run - Corrida na Praia**: experiência `10792934203`, lugar `87093672799831`
-  (https://www.roblox.com/games/87093672799831). Não tem relação com o lugar do Guardiões da Floresta.
-- Aberto ao público desde 22/12/2026, só para maiores de 16 anos. Para menores de 16, o Roblox pede: verificação em duas etapas, questionário de classificação, 100 jogadores engajados e taxa reembolsável de 1.000 Robux.
-- No ar: ícone, capa principal, descrição e gênero "Obby e plataforma / Corredor".
-- Falta: capa da noite (`divulgacao/capa-noite.jpg`) e testar no jogo publicado o salvamento, o ranking, os sons e um celular de verdade.
-
-### Classificação de conteúdo (questionário enviado em 22/12/2026)
-
-Resultado: Brasil **Livre**; no Roblox, "Mild" (violência leve repetida).
-Respostas "Sim": desviar de perigos com o avatar (fantástico, infantil, irrealista, visto de longe, sem sangue)
-e chat padrão do Roblox (com bloqueio, denúncia, moderação e limite a amigos). Todo o resto: "Não".
-
-**Refazer o questionário se o jogo ganhar:** compras com Robux, itens aleatórios pagos, sustos, IA ou criação livre.
-Não usar partículas vermelhas na batida: o Roblox conta como sangue.
+| Pasta | O que tem |
+|---|---|
+| `src/client` | controles, interface, sons e desenho do mundo |
+| `src/server` | salvamento, ranking e conferência das corridas |
+| `src/shared` | configuração, regras e sorteio da pista |
